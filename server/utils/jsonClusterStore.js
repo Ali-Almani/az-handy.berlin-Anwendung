@@ -4,7 +4,7 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { loadJson, saveJson, getDataDir, ensureDataDir } from './filePersistence.js';
+import { loadJson, saveJson, getDataDir, ensureDataDir, isCorruptJsonFile } from './filePersistence.js';
 import { getPersist } from './persistConfig.js';
 
 /** Prozess-lokaler Cache nur wenn PERSIST_MEMORY_DATA=false (Dev ohne Dateien). */
@@ -98,6 +98,12 @@ export const updateJsonStore = (filename, defaultData, updater) => {
   const lock = acquireLock(filename);
   try {
     const raw = loadJson(filename);
+    if (raw == null && isCorruptJsonFile(filename)) {
+      // Nie kaputte Datei mit leerem Default überschreiben (sonst Tickets weg).
+      throw new Error(
+        `JSON store ${filename} is corrupt or empty; refusing to overwrite with default data. Restore from backup.`
+      );
+    }
     const state = raw == null ? clone(defaultData) : raw;
     const result = updater(state);
     saveJson(filename, state);

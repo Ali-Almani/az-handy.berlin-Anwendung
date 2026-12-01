@@ -25,6 +25,10 @@ export const loadJson = (filename) => {
   try {
     if (fs.existsSync(filepath)) {
       const content = fs.readFileSync(filepath, 'utf-8');
+      if (!String(content || '').trim()) {
+        console.warn(`Could not load ${filename}: empty file`);
+        return null;
+      }
       return JSON.parse(content);
     }
   } catch (err) {
@@ -33,15 +37,54 @@ export const loadJson = (filename) => {
   return null;
 };
 
-export const saveJson = (filename, data) => {
+/** True wenn Datei existiert und Bytes hat, aber JSON nicht lesbar ist. */
+export const isCorruptJsonFile = (filename) => {
   ensureDataDir();
   const filepath = path.join(DATA_DIR, filename);
   try {
-    const fd = fs.openSync(filepath, 'w');
-    fs.writeFileSync(fd, JSON.stringify(data, null, 2), 'utf-8');
-    fs.fsyncSync(fd); // Daten sofort auf Disk schreiben
-    fs.closeSync(fd);
+    if (!fs.existsSync(filepath)) return false;
+    const stat = fs.statSync(filepath);
+    if (!stat.size) return true;
+    const content = fs.readFileSync(filepath, 'utf-8');
+    if (!String(content || '').trim()) return true;
+    JSON.parse(content);
+    return false;
+  } catch {
+    return true;
+  }
+};
+
+export const saveJson = (filename, data) => {
+  ensureDataDir();
+  const filepath = path.join(DATA_DIR, filename);
+  const tmpPath = `${filepath}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    const payload = JSON.stringify(data, null, 2);
+    const fd = fs.openSync(tmpPath, 'w');
+    try {
+      fs.writeFileSync(fd, payload, 'utf-8');
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    fs.renameSync(tmpPath, filepath);
+    try {
+      const dirFd = fs.openSync(DATA_DIR, 'r');
+      try {
+        fs.fsyncSync(dirFd);
+      } finally {
+        fs.closeSync(dirFd);
+      }
+    } catch {
+      /* Directory-fsync nicht auf allen FS nötig */
+    }
   } catch (err) {
     console.error(`❌ Could not save ${filename} (${filepath}):`, err.message);
+    try {
+      if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+    } catch {
+      /* ignore */
+    }
+    throw err;
   }
 };
