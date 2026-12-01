@@ -321,25 +321,25 @@ export default function LeadNachrichtHistory({
           </select>
         </div>
         <div className="form-group sz-qfield lead-fragen-panel__shop-hist">
-          <label htmlFor="offen-ticket-shop1" className="sz-qfield__label">Shop 1</label>
+          <label htmlFor="offen-ticket-shop1" className="sz-qfield__label">Shop 2</label>
           <input
             id="offen-ticket-shop1"
             className="form-input"
             value={shopOptionLabel(displayTicketShop1(working)) || ''}
             readOnly
             aria-readonly="true"
-            aria-label="Shop 1"
+            aria-label="Shop 2"
           />
         </div>
         <div className="form-group sz-qfield lead-fragen-panel__shop-hist">
-          <label htmlFor="offen-ticket-shop2" className="sz-qfield__label">Shop 2</label>
+          <label htmlFor="offen-ticket-shop2" className="sz-qfield__label">Shop 3</label>
           <input
             id="offen-ticket-shop2"
             className="form-input"
             value={shopOptionLabel(displayTicketShop2(working)) || ''}
             readOnly
             aria-readonly="true"
-            aria-label="Shop 2"
+            aria-label="Shop 3"
           />
         </div>
         <div className="lead-fragen-panel__actions">

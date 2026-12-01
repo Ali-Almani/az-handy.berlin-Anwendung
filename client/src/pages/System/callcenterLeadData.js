@@ -1216,8 +1216,8 @@ const LEAD_FIELD_LABELS = {
   sprache: 'Sprache',
   mitarbeiterName: 'Marketing Mitarbeiter',
   shopMitarbeiter: 'Bearbeiter',
-  shop1: 'Shop 1',
-  shop2: 'Shop 2'
+  shop1: 'Shop 2',
+  shop2: 'Shop 3'
 };
 
 function formatLeadLogValue(value) {

@@ -1559,8 +1559,8 @@ const System = () => {
                   <th className="vorvertrag-table__th--staff">Marketing Mitarbeiter</th>
                   <th className="vorvertrag-table__th--staff">Bearbeiter</th>
                   <th className="vorvertrag-table__th--meta">Filiale</th>
-                  <th className="vorvertrag-table__th--shop">Shop 1</th>
                   <th className="vorvertrag-table__th--shop">Shop 2</th>
+                  <th className="vorvertrag-table__th--shop">Shop 3</th>
                   <th>Aktion</th>
                 </tr>
               </thead>
