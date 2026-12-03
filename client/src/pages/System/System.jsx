@@ -178,7 +178,8 @@ function TicketingSectionMenu({
   setListTab,
   leadUnread,
   anweisungUnread,
-  canManageAuto
+  canManageAuto,
+  canManageVorvertrag = false
 }) {
   const [open, setOpen] = useState(false);
   const choose = (tab) => {
@@ -216,6 +217,11 @@ function TicketingSectionMenu({
             Nachrichten{leadUnread > 0 ? ` (${leadUnread})` : ''}
             {anweisungUnread ? <span className="system-tab-count">Anweisung</span> : null}
           </button>
+          {canManageVorvertrag ? (
+            <button type="button" role="menuitem" className={itemClass('erstellen')} onClick={() => choose('erstellen')}>
+              Vorvertrag / MNP
+            </button>
+          ) : null}
           {canManageAuto ? (
             <button type="button" role="menuitem" className={itemClass('auto')} onClick={() => choose('auto')}>
               Automatisierte Abfrage
@@ -1259,7 +1265,8 @@ const System = () => {
     setListTab,
     leadUnread,
     anweisungUnread: canSeeAnweisung ? anweisungUnread : false,
-    canManageAuto
+    canManageAuto,
+    canManageVorvertrag
   };
 
   return (
@@ -1277,6 +1284,40 @@ const System = () => {
           Nachrichten{leadUnread > 0 ? ` (${leadUnread})` : ''}
           {canSeeAnweisung && anweisungUnread ? <span className="system-tab-count">Anweisung</span> : null}
         </button>
+        {canManageVorvertrag ? (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={listTab === 'erstellen' && formKind !== 'mnp'}
+            className={`system-tab${listTab === 'erstellen' && formKind !== 'mnp' ? ' system-tab--active' : ''}`}
+            onClick={() => {
+              setListTab('erstellen');
+              setFormKind('vorvertrag');
+              setShowForm(false);
+              setActiveId(null);
+              closeTicketEditor();
+            }}
+          >
+            Vorvertrag
+          </button>
+        ) : null}
+        {canManageVorvertrag ? (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={listTab === 'erstellen' && formKind === 'mnp'}
+            className={`system-tab${listTab === 'erstellen' && formKind === 'mnp' ? ' system-tab--active' : ''}`}
+            onClick={() => {
+              setListTab('erstellen');
+              setFormKind('mnp');
+              setShowForm(false);
+              setActiveId(null);
+              closeTicketEditor();
+            }}
+          >
+            MNP
+          </button>
+        ) : null}
         {canSeeOffen ? (
           <button
             type="button"
@@ -1334,12 +1375,15 @@ const System = () => {
 
       {listTab === 'erstellen' ? (
         <div className="system-toolbar">
-          <button type="button" className="btn btn--primary" onClick={startNew} disabled={showForm}>
-            Neuer Vorvertrag
-          </button>
-          <button type="button" className="btn btn--secondary" onClick={startNewMnp} disabled={showForm}>
-            Neues MNP
-          </button>
+          {formKind !== 'mnp' ? (
+            <button type="button" className="btn btn--primary" onClick={startNew} disabled={showForm}>
+              Neuer Vorvertrag
+            </button>
+          ) : (
+            <button type="button" className="btn btn--primary" onClick={startNewMnp} disabled={showForm}>
+              Neues MNP
+            </button>
+          )}
         </div>
       ) : null}
 
