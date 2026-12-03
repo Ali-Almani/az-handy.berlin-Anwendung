@@ -559,7 +559,7 @@ const Navbar = ({
                   <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2v10z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
                 </svg>
               </span>
-              Lead
+              Leads
             </NavLink>
             {canManageTicketing ? (
               <NavLink

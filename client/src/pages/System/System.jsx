@@ -1362,7 +1362,7 @@ const System = () => {
     ? 'Ticketing System · MNP'
     : isVorvertragSection
       ? 'Ticketing System · Vorvertrag'
-      : 'Ticketing System · Lead';
+      : 'Ticketing System · Leads';
 
   return (
     <div className={`system-page container${listTab === 'nachrichten' ? ' system-page--nachrichten' : ''}`}>
