@@ -433,6 +433,8 @@ const System = () => {
   });
   const formRef = useRef(null);
   const cardsSectionRef = useRef(null);
+  const preserveFormOnSectionRef = useRef(false);
+  const ticketingSectionRef = useRef('');
   const [filialeOptions, setFilialeOptions] = useState(FILIALE_OPTIONS);
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -492,14 +494,26 @@ const System = () => {
     [leadTickets]
   );
 
-  const offenEntriesAll = useMemo(
-    () => [...leadOffenEntries, ...entries.filter((entry) => !isVorvertragArchived(entry))],
-    [leadOffenEntries, entries]
+  const vorvertragOnlyEntries = useMemo(
+    () => entries.filter((entry) => !isMnpOnlyEntry(entry)),
+    [entries]
   );
-  const archivEntriesAll = useMemo(
-    () => [...leadArchivEntries, ...entries.filter((entry) => isVorvertragArchived(entry))],
-    [leadArchivEntries, entries]
+  const mnpOnlyEntries = useMemo(
+    () => entries.filter((entry) => isMnpOnlyEntry(entry)),
+    [entries]
   );
+
+  const offenEntriesAll = useMemo(() => {
+    if (isMnpSection) return mnpOnlyEntries.filter((entry) => !isVorvertragArchived(entry));
+    if (isVorvertragSection) return vorvertragOnlyEntries.filter((entry) => !isVorvertragArchived(entry));
+    return leadOffenEntries;
+  }, [isMnpSection, isVorvertragSection, mnpOnlyEntries, vorvertragOnlyEntries, leadOffenEntries]);
+
+  const archivEntriesAll = useMemo(() => {
+    if (isMnpSection) return mnpOnlyEntries.filter((entry) => isVorvertragArchived(entry));
+    if (isVorvertragSection) return vorvertragOnlyEntries.filter((entry) => isVorvertragArchived(entry));
+    return leadArchivEntries;
+  }, [isMnpSection, isVorvertragSection, mnpOnlyEntries, vorvertragOnlyEntries, leadArchivEntries]);
 
   const filteredEntries = useMemo(() => {
     if (listTab === 'offen') {
@@ -573,20 +587,14 @@ const System = () => {
     return uniqueFilterValues([...fromConfig, ...fromTickets]).filter(isStadtFilterOption);
   }, [questionConfig, archivEntriesAll]);
 
-  const offenCount = useMemo(
-    () => entries.filter((entry) => !isVorvertragArchived(entry)).length + leadOffenEntries.length,
-    [entries, leadOffenEntries]
-  );
+  const offenCount = offenEntriesAll.length;
   const offenVisibleCount = listTab === 'offen' ? filteredEntries.length : offenCount;
-  const archivCount = useMemo(
-    () => entries.filter((entry) => isVorvertragArchived(entry)).length + leadArchivEntries.length,
-    [entries, leadArchivEntries]
-  );
+  const archivCount = archivEntriesAll.length;
   const archivVisibleCount = listTab === 'archiv' ? filteredEntries.length : archivCount;
 
   const archivedEntries = useMemo(
-    () => entries.filter((entry) => isVorvertragArchived(entry)),
-    [entries]
+    () => (isMnpSection ? mnpOnlyEntries : vorvertragOnlyEntries).filter((entry) => isVorvertragArchived(entry)),
+    [isMnpSection, mnpOnlyEntries, vorvertragOnlyEntries]
   );
 
   const editingLead = useMemo(
@@ -754,26 +762,44 @@ const System = () => {
       navigate(TICKETING_LEAD_PATH, { replace: true });
       return;
     }
+    const sectionChanged = ticketingSectionRef.current !== ticketingSection;
+    ticketingSectionRef.current = ticketingSection;
+    if (!sectionChanged) return;
+
     if (isMnpSection) {
-      setListTab('erstellen');
       setFormKind('mnp');
       setLeadEditId('');
       setNewTicketDraft(null);
       setTicketDraftIsNew(false);
+      setListTab('erstellen');
+      if (preserveFormOnSectionRef.current) {
+        preserveFormOnSectionRef.current = false;
+        return;
+      }
+      setMode('new');
+      setActiveId(null);
+      setShowForm(false);
       return;
     }
     if (isVorvertragSection) {
-      setListTab('erstellen');
       setFormKind('vorvertrag');
       setLeadEditId('');
       setNewTicketDraft(null);
       setTicketDraftIsNew(false);
+      setListTab('erstellen');
+      if (preserveFormOnSectionRef.current) {
+        preserveFormOnSectionRef.current = false;
+        return;
+      }
+      setMode('new');
+      setActiveId(null);
+      setShowForm(false);
       return;
     }
     setListTab((prev) => (prev === 'erstellen' ? 'nachrichten' : prev));
     setShowForm(false);
     setActiveId(null);
-  }, [user, isLeadSection, isMnpSection, isVorvertragSection, navigate]);
+  }, [user, ticketingSection, isLeadSection, isMnpSection, isVorvertragSection, navigate]);
 
   useEffect(() => {
     if (!showForm || mode !== 'new' || formKind !== 'vorvertrag' || !navbarFiliale) return;
@@ -834,6 +860,13 @@ const System = () => {
   };
 
   const goToStatusTab = (targetTab = 'offen') => {
+    if (isMnpSection || isVorvertragSection) {
+      setShowForm(false);
+      setActiveId(null);
+      setMode('new');
+      setListTab(targetTab === 'archiv' ? 'archiv' : 'offen');
+      return;
+    }
     if (targetTab === 'archiv' && canManageTicketingSystem(user)) {
       setListTab('archiv');
       return;
@@ -844,6 +877,14 @@ const System = () => {
     }
     setListTab('nachrichten');
   };
+
+  useEffect(() => {
+    if (!(isMnpSection || isVorvertragSection)) return;
+    if (listTab !== 'erstellen') return;
+    if (showForm) return;
+    if (isMnpSection) startNewMnp();
+    else startNew();
+  }, [isMnpSection, isVorvertragSection, listTab, showForm]);
 
   const closeTicketEditor = () => {
     setLeadEditId('');
@@ -915,7 +956,11 @@ const System = () => {
     setListTab('erstellen');
     setError('');
     setSuccessToast(null);
-    navigate(mnpOnly ? TICKETING_MNP_PATH : TICKETING_VORVERTRAG_PATH);
+    const targetPath = mnpOnly ? TICKETING_MNP_PATH : TICKETING_VORVERTRAG_PATH;
+    if (location.pathname !== targetPath) {
+      preserveFormOnSectionRef.current = true;
+      navigate(targetPath);
+    }
     requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
 
@@ -926,6 +971,16 @@ const System = () => {
     setForm(emptyVorvertragForm());
     setGeraetSeed('');
     setMode('new');
+    if (isMnpSection) {
+      setFormKind('mnp');
+      setListTab('offen');
+      return;
+    }
+    if (isVorvertragSection) {
+      setFormKind('vorvertrag');
+      setListTab('offen');
+      return;
+    }
     setFormKind('vorvertrag');
   };
 
@@ -1365,32 +1420,94 @@ const System = () => {
           </>
         ) : null}
         {isVorvertragSection ? (
-          <button
-            type="button"
-            role="tab"
-            aria-selected
-            className="system-tab system-tab--active"
-            onClick={() => {
-              setListTab('erstellen');
-              setFormKind('vorvertrag');
-            }}
-          >
-            Vorvertrag
-          </button>
+          <>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={listTab === 'erstellen'}
+              className={`system-tab${listTab === 'erstellen' ? ' system-tab--active' : ''}`}
+              onClick={() => {
+                setFormKind('vorvertrag');
+                setMode('new');
+                setActiveId(null);
+                setShowForm(false);
+                setListTab('erstellen');
+              }}
+            >
+              Vorvertrag
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={listTab === 'offen'}
+              className={`system-tab${listTab === 'offen' ? ' system-tab--active' : ''}`}
+              onClick={() => {
+                setListTab('offen');
+                setShowForm(false);
+                setActiveId(null);
+              }}
+            >
+              Geöffnete Vorvertrag ({offenVisibleCount})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={listTab === 'archiv'}
+              className={`system-tab${listTab === 'archiv' ? ' system-tab--active' : ''}`}
+              onClick={() => {
+                setListTab('archiv');
+                setShowForm(false);
+                setActiveId(null);
+              }}
+            >
+              Archiv ({archivVisibleCount})
+            </button>
+          </>
         ) : null}
         {isMnpSection ? (
-          <button
-            type="button"
-            role="tab"
-            aria-selected
-            className="system-tab system-tab--active"
-            onClick={() => {
-              setListTab('erstellen');
-              setFormKind('mnp');
-            }}
-          >
-            MNP
-          </button>
+          <>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={listTab === 'erstellen'}
+              className={`system-tab${listTab === 'erstellen' ? ' system-tab--active' : ''}`}
+              onClick={() => {
+                setFormKind('mnp');
+                setMode('new');
+                setActiveId(null);
+                setShowForm(false);
+                setListTab('erstellen');
+              }}
+            >
+              MNP
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={listTab === 'offen'}
+              className={`system-tab${listTab === 'offen' ? ' system-tab--active' : ''}`}
+              onClick={() => {
+                setListTab('offen');
+                setShowForm(false);
+                setActiveId(null);
+              }}
+            >
+              Geöffnete MNP ({offenVisibleCount})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={listTab === 'archiv'}
+              className={`system-tab${listTab === 'archiv' ? ' system-tab--active' : ''}`}
+              onClick={() => {
+                setListTab('archiv');
+                setShowForm(false);
+                setActiveId(null);
+              }}
+            >
+              Archiv ({archivVisibleCount})
+            </button>
+          </>
         ) : null}
       </div>
 
@@ -1411,7 +1528,7 @@ const System = () => {
         </button>
       ) : null}
 
-      {listTab === 'erstellen' ? (
+      {listTab === 'erstellen' && isLeadSection ? (
         <div className="system-toolbar">
           {formKind !== 'mnp' ? (
             <button type="button" className="btn btn--primary" onClick={startNew} disabled={showForm}>
@@ -1528,7 +1645,7 @@ const System = () => {
         </div>
       ) : null}
 
-      {listTab === 'offen' || listTab === 'archiv' ? (
+      {isLeadSection && (listTab === 'offen' || listTab === 'archiv') ? (
         <TicketingPhoneTabs
           active={listTab}
           ungelesenCount={leadUnread}
@@ -1555,7 +1672,7 @@ const System = () => {
         />
       ) : null}
 
-      {(listTab === 'offen' || listTab === 'archiv') && editingLead ? (
+      {isLeadSection && (listTab === 'offen' || listTab === 'archiv') && editingLead ? (
         <div ref={formRef}>
           <LeadNachrichtHistory
             ticket={editingLead}
@@ -1578,7 +1695,13 @@ const System = () => {
         {listTab === 'offen' ? (
           <TicketListBar
             idPrefix="offen-filter"
-            filtersAriaLabel="Geöffnete Tickets filtern"
+            filtersAriaLabel={
+              isMnpSection
+                ? 'Geöffnete MNP filtern'
+                : isVorvertragSection
+                  ? 'Geöffnete Vorvertrag filtern'
+                  : 'Geöffnete Tickets filtern'
+            }
             filter={offenFilter}
             onFilterChange={setOffenFilter}
             search={offenSearch}
@@ -1596,22 +1719,43 @@ const System = () => {
             statusOptions={offenStatusOptions}
             bearbeiterOptions={offenBearbeiterOptions}
             facetCounts={offenFacetCounts}
-            createAction={(
-              <button
-                type="button"
-                className="btn btn--primary btn--small"
-                onClick={startNewOffenTicket}
-                disabled={creatingOffenTicket}
-              >
-                {creatingOffenTicket ? 'Wird erstellt…' : 'Ticket erstellen'}
-              </button>
-            )}
+            createAction={
+              isMnpSection || isVorvertragSection ? (
+                <button
+                  type="button"
+                  className="btn btn--primary btn--small"
+                  onClick={() => {
+                    setMode('new');
+                    setActiveId(null);
+                    setShowForm(false);
+                    setListTab('erstellen');
+                  }}
+                >
+                  {isMnpSection ? 'Neues MNP' : 'Neuer Vorvertrag'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn--primary btn--small"
+                  onClick={startNewOffenTicket}
+                  disabled={creatingOffenTicket}
+                >
+                  {creatingOffenTicket ? 'Wird erstellt…' : 'Ticket erstellen'}
+                </button>
+              )
+            }
           />
         ) : null}
         {listTab === 'archiv' ? (
           <TicketListBar
             idPrefix="archiv-filter"
-            filtersAriaLabel="Archiv filtern"
+            filtersAriaLabel={
+              isMnpSection
+                ? 'MNP-Archiv filtern'
+                : isVorvertragSection
+                  ? 'Vorvertrag-Archiv filtern'
+                  : 'Archiv filtern'
+            }
             filter={archivFilter}
             onFilterChange={setArchivFilter}
             search={archivSearch}
