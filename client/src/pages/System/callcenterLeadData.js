@@ -33,12 +33,22 @@ export function normalizeReservieren(value) {
 }
 
 export function displayTicketReservieren(ticket) {
+  if (migrateLeadTicketStatus(ticket?.ticketStatus) !== 'Offen') return RESERVIEREN_RESERVIERT;
   return normalizeReservieren(ticket?.reservieren);
 }
 
 export function markTicketReserviert(ticket) {
   if (normalizeReservieren(ticket?.reservieren) === RESERVIEREN_RESERVIERT) return ticket;
   return { ...ticket, reservieren: RESERVIEREN_RESERVIERT };
+}
+
+/** Nicht-Offene Tickets sind immer Reserviert; Offen bleibt Frei/Reserviert wie gespeichert. */
+export function ensureTicketReservieren(ticket) {
+  if (!ticket || typeof ticket !== 'object') return ticket;
+  if (migrateLeadTicketStatus(ticket.ticketStatus) === 'Offen') {
+    return { ...ticket, reservieren: normalizeReservieren(ticket.reservieren) };
+  }
+  return markTicketReserviert(ticket);
 }
 
 export const ORTEN_SHOP_OPTIONS = [
@@ -2203,7 +2213,7 @@ export function leadToNeuEntry(lead) {
     filiale: lead.shop,
     shop1: String(lead?.shop1 || '').trim(),
     shop2: String(lead?.shop2 || '').trim(),
-    reservieren: normalizeReservieren(lead?.reservieren),
+    reservieren: displayTicketReservieren(lead),
     kundeVorname: lead.customerName || lead.rufnummer || lead.angebot || 'Nachricht',
     kundeNachname: '',
     datum: lead.terminDatum || String(lead.createdAt || '').slice(0, 10),
@@ -2241,7 +2251,7 @@ function hydrateLeadTicket(t) {
     shop: normalizeNachrichtShop(t?.shop) || t?.shop || '',
     shop1: String(t?.shop1 || '').trim(),
     shop2: String(t?.shop2 || '').trim(),
-    reservieren: normalizeReservieren(t?.reservieren),
+    reservieren: displayTicketReservieren(t),
     mitarbeiterName: sanitizeMitarbeiterName(t?.mitarbeiterName) || storedMitarbeiterNames(t)[0] || '',
     shopMitarbeiter: sanitizeMitarbeiterName(t?.shopMitarbeiter) || storedShopMitarbeiterNames(t)[0] || '',
     shopMitarbeiterNames: storedShopMitarbeiterNames(t),

@@ -494,6 +494,28 @@ export async function sendOutgoingSavedFile(toWaId, { filePath, mime, name, kind
   }
 }
 
+function isOffenLikeTicketStatus(value) {
+  const v = String(value || '').trim();
+  if (!v) return true;
+  const lower = v.toLowerCase();
+  if (v === 'Offen' || v === 'Callcenter' || v === 'Orten') return true;
+  if (lower === 'in bearbeitung' || lower === 'in berbeitung') return true;
+  return false;
+}
+
+/** Alle Tickets mit Status ≠ Offen bekommen Reservieren = Reserviert. */
+function ensureReservierenFromStatus(tickets) {
+  let changed = false;
+  const next = (Array.isArray(tickets) ? tickets : []).map((ticket) => {
+    if (!ticket || typeof ticket !== 'object') return ticket;
+    if (isOffenLikeTicketStatus(ticket.ticketStatus)) return ticket;
+    if (String(ticket.reservieren || '').trim() === 'Reserviert') return ticket;
+    changed = true;
+    return { ...ticket, reservieren: 'Reserviert' };
+  });
+  return { tickets: next, changed };
+}
+
 export function loadWhatsAppTickets() {
   try {
     const mtime = fs.statSync(INBOX_PATH()).mtimeMs;
@@ -503,16 +525,21 @@ export function loadWhatsAppTickets() {
   }
   const raw = readJsonStore(FILE, DEFAULT());
   const tickets = Array.isArray(raw?.tickets) ? raw.tickets : [];
-  const ensured = ensureDailyTicketNrs(tickets, 'whatsapp');
-  if (!ensured.changed) return cacheWhatsAppTickets(tickets);
+  const ensuredNr = ensureDailyTicketNrs(tickets, 'whatsapp');
+  const ensuredRes = ensureReservierenFromStatus(ensuredNr.tickets);
+  if (!ensuredNr.changed && !ensuredRes.changed) {
+    return cacheWhatsAppTickets(ensuredRes.tickets);
+  }
   updateJsonStore(FILE, DEFAULT(), (state) => {
     const current = Array.isArray(state.tickets) ? state.tickets : [];
-    const next = ensureDailyTicketNrs(current, 'whatsapp');
-    if (next.changed) state.tickets = next.tickets;
+    const nextNr = ensureDailyTicketNrs(current, 'whatsapp');
+    const nextRes = ensureReservierenFromStatus(nextNr.tickets);
+    if (nextNr.changed || nextRes.changed) state.tickets = nextRes.tickets;
   });
   invalidateWhatsAppTicketsCache();
+  const fresh = readJsonStore(FILE, DEFAULT()).tickets || [];
   return cacheWhatsAppTickets(
-    ensureDailyTicketNrs(readJsonStore(FILE, DEFAULT()).tickets || [], 'whatsapp').tickets
+    ensureReservierenFromStatus(ensureDailyTicketNrs(fresh, 'whatsapp').tickets).tickets
   );
 }
 
@@ -692,6 +719,9 @@ export async function patchWhatsAppTicket(ticketId, patch) {
         continue;
       }
       ticket[key] = patch[key];
+    }
+    if (!isOffenLikeTicketStatus(ticket.ticketStatus)) {
+      ticket.reservieren = 'Reserviert';
     }
     return { value: { tickets: state.tickets } };
   });

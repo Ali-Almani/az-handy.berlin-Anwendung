@@ -83,6 +83,8 @@ import {
   leadFieldChange,
   liveTicketFormPatch,
   markTicketReserviert,
+  ensureTicketReservieren,
+  displayTicketReservieren,
   normalizeReservieren,
   RESERVIEREN_RESERVIERT,
   displayTicketId,
@@ -1024,7 +1026,7 @@ const System = () => {
     payload.shopMitarbeiterNames = Array.isArray(ticket.shopMitarbeiterNames) ? ticket.shopMitarbeiterNames : [];
     payload.shop1 = ticket.shop1 || '';
     payload.shop2 = ticket.shop2 || '';
-    payload.reservieren = normalizeReservieren(ticket.reservieren);
+    payload.reservieren = displayTicketReservieren(ticket);
     for (const key of offenFollowupFieldKeys(ticket)) {
       payload[key] = ticket[key] || '';
     }
@@ -1115,16 +1117,22 @@ const System = () => {
           t.id === id
             ? (() => {
                 const nextName = sanitizeMitarbeiterName(defaultMitarbeiter);
-                const next = withShopMitarbeiter({
+                let next = withShopMitarbeiter({
                   ...t,
                   ticketStatus: nextLead
                 }, nextName);
+                if (nextLead !== 'Offen') next = markTicketReserviert(next);
+                else next = ensureTicketReservieren(next);
                 const change = leadFieldChange(t, 'ticketStatus', nextLead);
-                const saved = change
+                const resChange = nextLead !== 'Offen'
+                  ? leadFieldChange(t, 'reservieren', RESERVIEREN_RESERVIERT)
+                  : null;
+                const logChanges = [change, resChange].filter(Boolean);
+                const saved = logChanges.length
                   ? appendLeadEditLog(next, {
                       editorName: nextName,
                       action: 'status_changed',
-                      changes: [change]
+                      changes: logChanges
                     })
                   : next;
                 persistLiveTicket(saved);
