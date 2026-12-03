@@ -1017,6 +1017,7 @@
 .vorvertrag-ticket-row__zeit,
 .vorvertrag-ticket-row__filiale,
 .vorvertrag-ticket-row__shop-hist,
+.vorvertrag-ticket-row__reservieren,
 .vorvertrag-ticket-row__typ,
 .vorvertrag-ticket-row__mitarbeiter {
   white-space: nowrap;
@@ -1089,6 +1090,7 @@
 .vorvertrag-table .vorvertrag-ticket-row__mitarbeiter,
 .vorvertrag-table .vorvertrag-ticket-row__shop-mitarbeiter,
 .vorvertrag-table .vorvertrag-ticket-row__shop-hist,
+.vorvertrag-table .vorvertrag-ticket-row__reservieren,
 .vorvertrag-table .vorvertrag-ticket-row__datum,
 .vorvertrag-table .vorvertrag-ticket-row__zeit,
 .vorvertrag-table .vorvertrag-ticket-row__typ {
@@ -1121,6 +1123,14 @@
   font-size: 0.6rem;
   padding-left: 0.28rem;
   padding-right: 0.28rem;
+}
+
+.vorvertrag-table .vorvertrag-ticket-row__reservieren {
+  width: 1%;
+  font-size: 0.62rem;
+  padding-left: 0.35rem;
+  padding-right: 0.35rem;
+  white-space: nowrap;
 }
 
 .vorvertrag-ticket-row__kundenbesuch-datum {

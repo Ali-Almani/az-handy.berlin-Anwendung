@@ -10,6 +10,8 @@ import {
   compactShopLabel,
   displayTicketShop1,
   displayTicketShop2,
+  displayTicketReservieren,
+  RESERVIEREN_RESERVIERT,
   shopOptionLabel
 } from './callcenterLeadData';
 import {
@@ -176,6 +178,7 @@ export default function VorvertragEntryCard({
   const filiale = String(entry?.filiale || entry?.shop || '').trim();
   const shop1 = displayTicketShop1(entry);
   const shop2 = displayTicketShop2(entry);
+  const reservieren = displayTicketReservieren(entry);
 
   return (
     <tr
@@ -271,6 +274,9 @@ export default function VorvertragEntryCard({
       </td>
       <td className="vorvertrag-ticket-row__shop-hist">
         {shop2 ? <MetaChip accent>{compactShopLabel(shop2)}</MetaChip> : '—'}
+      </td>
+      <td className="vorvertrag-ticket-row__reservieren" title={reservieren}>
+        <MetaChip accent={reservieren === RESERVIEREN_RESERVIERT}>{reservieren}</MetaChip>
       </td>
       <td className={`vorvertrag-ticket-row__actions${canDelete ? '' : ' vorvertrag-ticket-row__actions--solo'}`}>
         <div className="vorvertrag-ticket-row__action-btns">

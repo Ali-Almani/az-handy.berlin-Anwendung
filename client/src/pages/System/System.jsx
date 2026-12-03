@@ -82,6 +82,9 @@ import {
   collectLeadFieldChanges,
   leadFieldChange,
   liveTicketFormPatch,
+  markTicketReserviert,
+  normalizeReservieren,
+  RESERVIEREN_RESERVIERT,
   displayTicketId,
   bringTicketToFront,
   compareOffenEntries,
@@ -971,7 +974,12 @@ const System = () => {
       const shopChanged = sanitizeMitarbeiterName(original.shopMitarbeiter)
         !== sanitizeMitarbeiterName(working.shopMitarbeiter);
       if (!shopChanged && !marketingChanged) saved = withShopMitarbeiter(saved, editor);
-      saved = appendLeadEditLog(saved, { editorName: editor, changes });
+      const becameReserviert = normalizeReservieren(original.reservieren) !== RESERVIEREN_RESERVIERT;
+      saved = markTicketReserviert(saved);
+      const logChanges = becameReserviert
+        ? [...changes, leadFieldChange(original, 'reservieren', RESERVIEREN_RESERVIERT)].filter(Boolean)
+        : changes;
+      saved = appendLeadEditLog(saved, { editorName: editor, changes: logChanges });
     }
     saved = ensureTicketShop1(saved);
     setLeadTickets((prev) => prev.map((t) => (t.id === saved.id ? saved : t)));
@@ -1016,6 +1024,7 @@ const System = () => {
     payload.shopMitarbeiterNames = Array.isArray(ticket.shopMitarbeiterNames) ? ticket.shopMitarbeiterNames : [];
     payload.shop1 = ticket.shop1 || '';
     payload.shop2 = ticket.shop2 || '';
+    payload.reservieren = normalizeReservieren(ticket.reservieren);
     for (const key of offenFollowupFieldKeys(ticket)) {
       payload[key] = ticket[key] || '';
     }
@@ -1561,6 +1570,7 @@ const System = () => {
                   <th className="vorvertrag-table__th--meta">Filiale</th>
                   <th className="vorvertrag-table__th--shop">Shop 2</th>
                   <th className="vorvertrag-table__th--shop">Shop 3</th>
+                  <th className="vorvertrag-table__th--meta">Reservieren</th>
                   <th>Aktion</th>
                 </tr>
               </thead>

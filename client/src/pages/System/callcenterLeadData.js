@@ -23,6 +23,24 @@ export const LEAD_ANGEBOT_OPTIONS = [
   'SIM Only'
 ];
 
+export const RESERVIEREN_FREI = 'Frei';
+export const RESERVIEREN_RESERVIERT = 'Reserviert';
+
+export function normalizeReservieren(value) {
+  return String(value || '').trim() === RESERVIEREN_RESERVIERT
+    ? RESERVIEREN_RESERVIERT
+    : RESERVIEREN_FREI;
+}
+
+export function displayTicketReservieren(ticket) {
+  return normalizeReservieren(ticket?.reservieren);
+}
+
+export function markTicketReserviert(ticket) {
+  if (normalizeReservieren(ticket?.reservieren) === RESERVIEREN_RESERVIERT) return ticket;
+  return { ...ticket, reservieren: RESERVIEREN_RESERVIERT };
+}
+
 export const ORTEN_SHOP_OPTIONS = [
   'Kitzingstraße',
   'Sonnenallee 16',
@@ -1014,6 +1032,7 @@ export function emptyLeadForm() {
     shopMitarbeiterNames: [],
     shop1: '',
     shop2: '',
+    reservieren: RESERVIEREN_FREI,
     kundenbesuchDatum: '',
     shop: '',
     ticketStatus: VORVERTRAG_TICKET_STATUS_DEFAULT,
@@ -1047,6 +1066,7 @@ const TICKET_FORM_PRESERVE_KEYS = [
   'shopMitarbeiterNames',
   'shop1',
   'shop2',
+  'reservieren',
   'kundenbesuchDatum',
   'kontaktversuchCount'
 ];
@@ -1082,11 +1102,15 @@ export function preserveOpenTicketEdits(prev, hydrated) {
     ...Object.keys(hydrated || {}).filter(isKontaktversuchField)
   ]);
   for (const key of [...followupKeys, ...TICKET_FORM_PRESERVE_KEYS]) {
-    if (key === 'kontaktversuchCount' || key === 'shopMitarbeiterNames' || key === 'mitarbeiterNames') continue;
+    if (key === 'kontaktversuchCount' || key === 'shopMitarbeiterNames' || key === 'mitarbeiterNames' || key === 'reservieren') continue;
     const remote = String(hydrated?.[key] ?? '').trim();
     const local = String(prev?.[key] ?? '').trim();
     if (!remote && local) next[key] = prev[key];
   }
+  next.reservieren = normalizeReservieren(prev?.reservieren) === RESERVIEREN_RESERVIERT
+    || normalizeReservieren(hydrated?.reservieren) === RESERVIEREN_RESERVIERT
+    ? RESERVIEREN_RESERVIERT
+    : RESERVIEREN_FREI;
   next.kontaktversuchCount = Math.max(kontaktversuchCountFor(prev), kontaktversuchCountFor(next));
   if (keepLocalStaff) {
     next.shopMitarbeiterNames = storedShopMitarbeiterNames(prev);
@@ -1217,7 +1241,8 @@ const LEAD_FIELD_LABELS = {
   mitarbeiterName: 'Marketing Mitarbeiter',
   shopMitarbeiter: 'Bearbeiter',
   shop1: 'Shop 2',
-  shop2: 'Shop 3'
+  shop2: 'Shop 3',
+  reservieren: 'Reservieren'
 };
 
 function formatLeadLogValue(value) {
@@ -2178,6 +2203,7 @@ export function leadToNeuEntry(lead) {
     filiale: lead.shop,
     shop1: String(lead?.shop1 || '').trim(),
     shop2: String(lead?.shop2 || '').trim(),
+    reservieren: normalizeReservieren(lead?.reservieren),
     kundeVorname: lead.customerName || lead.rufnummer || lead.angebot || 'Nachricht',
     kundeNachname: '',
     datum: lead.terminDatum || String(lead.createdAt || '').slice(0, 10),
@@ -2215,6 +2241,7 @@ function hydrateLeadTicket(t) {
     shop: normalizeNachrichtShop(t?.shop) || t?.shop || '',
     shop1: String(t?.shop1 || '').trim(),
     shop2: String(t?.shop2 || '').trim(),
+    reservieren: normalizeReservieren(t?.reservieren),
     mitarbeiterName: sanitizeMitarbeiterName(t?.mitarbeiterName) || storedMitarbeiterNames(t)[0] || '',
     shopMitarbeiter: sanitizeMitarbeiterName(t?.shopMitarbeiter) || storedShopMitarbeiterNames(t)[0] || '',
     shopMitarbeiterNames: storedShopMitarbeiterNames(t),
