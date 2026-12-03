@@ -6,6 +6,7 @@ import {
   canAccessVoucherList,
   canAccessDashboard,
   canAccessTicketingSystem,
+  canManageTicketingSystem,
   isAdmin,
   isBüroMitarbeiter,
   isPartner,
@@ -14,7 +15,13 @@ import {
 } from '../../utils/roles';
 import logo from '../../photo/AZ-Logo.svg';
 import NavbarEinsatzortSelect from './NavbarEinsatzortSelect';
-import { TICKETING_SYSTEM_PATH } from '../../constants/routes';
+import {
+  TICKETING_SYSTEM_PATH,
+  TICKETING_LEAD_PATH,
+  TICKETING_MNP_PATH,
+  TICKETING_VORVERTRAG_PATH,
+  ticketingSectionFromPath
+} from '../../constants/routes';
 import './Navbar.scss';
 
 const navLinkClassName = ({ isActive }) =>
@@ -49,23 +56,36 @@ const Navbar = ({
   const location = useLocation();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [archivOpen, setArchivOpen] = useState(false);
+  const [ticketingOpen, setTicketingOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const dropdownRef = useRef(null);
   const mobileHeaderDropdownRef = useRef(null);
   const archivDesktopRef = useRef(null);
   const archivMobileRef = useRef(null);
+  const ticketingDesktopRef = useRef(null);
+  const ticketingMobileRef = useRef(null);
   const archivDesktopTriggerId = useId();
   const archivDesktopSubmenuId = useId();
   const archivMobileTriggerId = useId();
   const archivMobileSubmenuId = useId();
+  const ticketingDesktopTriggerId = useId();
+  const ticketingDesktopSubmenuId = useId();
+  const ticketingMobileTriggerId = useId();
+  const ticketingMobileSubmenuId = useId();
   const dropdownHoverCloseRef = useRef(null);
   const archivHoverCloseRef = useRef(null);
+  const ticketingHoverCloseRef = useRef(null);
   const [useHoverDropdowns, setUseHoverDropdowns] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(min-width: 993px)').matches
   );
 
   const archivPathActive =
     location.pathname === '/archiv-news' || location.pathname === '/archiv-anweisung';
+  const ticketingPathActive =
+    location.pathname === TICKETING_SYSTEM_PATH
+    || location.pathname.startsWith(`${TICKETING_SYSTEM_PATH}/`);
+  const ticketingSection = ticketingSectionFromPath(location.pathname);
+  const canManageTicketing = Boolean(user && canManageTicketingSystem(user));
 
   const partnerUser = Boolean(user && isPartner(user));
 
@@ -86,6 +106,7 @@ const Navbar = ({
   const openDropdownHover = () => {
     clearHoverTimer(dropdownHoverCloseRef);
     setArchivOpen(false);
+    setTicketingOpen(false);
     setDropdownOpen(true);
   };
 
@@ -100,6 +121,7 @@ const Navbar = ({
   const openArchivHover = () => {
     clearHoverTimer(archivHoverCloseRef);
     setDropdownOpen(false);
+    setTicketingOpen(false);
     setArchivOpen(true);
   };
 
@@ -111,10 +133,26 @@ const Navbar = ({
     }, 200);
   };
 
+  const openTicketingHover = () => {
+    clearHoverTimer(ticketingHoverCloseRef);
+    setDropdownOpen(false);
+    setArchivOpen(false);
+    setTicketingOpen(true);
+  };
+
+  const scheduleTicketingClose = () => {
+    clearHoverTimer(ticketingHoverCloseRef);
+    ticketingHoverCloseRef.current = setTimeout(() => {
+      setTicketingOpen(false);
+      ticketingHoverCloseRef.current = null;
+    }, 200);
+  };
+
   useEffect(
     () => () => {
       clearHoverTimer(dropdownHoverCloseRef);
       clearHoverTimer(archivHoverCloseRef);
+      clearHoverTimer(ticketingHoverCloseRef);
     },
     []
   );
@@ -123,40 +161,50 @@ const Navbar = ({
   useEffect(() => {
     const handleClickOutside = (event) => {
       const outsideDesktop = !dropdownRef.current?.contains(event.target);
-      const outsideMobileHeader = !mobileHeaderDropdownRef.current?.contains(event.target); 
+      const outsideMobileHeader = !mobileHeaderDropdownRef.current?.contains(event.target);
       const outsideArchiv =
         !archivDesktopRef.current?.contains(event.target) &&
         !archivMobileRef.current?.contains(event.target);
+      const outsideTicketing =
+        !ticketingDesktopRef.current?.contains(event.target) &&
+        !ticketingMobileRef.current?.contains(event.target);
       if (outsideDesktop && outsideMobileHeader) {
         setDropdownOpen(false);
       }
       if (outsideArchiv) {
         setArchivOpen(false);
       }
+      if (outsideTicketing) {
+        setTicketingOpen(false);
+      }
     };
 
-    if (dropdownOpen || archivOpen) {
+    if (dropdownOpen || archivOpen || ticketingOpen) {
       document.addEventListener('mousedown', handleClickOutside);
     }
 
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [dropdownOpen, archivOpen]);
+  }, [dropdownOpen, archivOpen, ticketingOpen]);
 
   useEffect(() => {
     setArchivOpen(false);
+    setTicketingOpen(false);
     setDropdownOpen(false);
   }, [location.pathname]);
 
   useEffect(() => {
-    if (!archivOpen) return;
+    if (!archivOpen && !ticketingOpen) return;
     const onKey = (e) => {
-      if (e.key === 'Escape') setArchivOpen(false);
+      if (e.key === 'Escape') {
+        setArchivOpen(false);
+        setTicketingOpen(false);
+      }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [archivOpen]);
+  }, [archivOpen, ticketingOpen]);
 
   // Schließe Mobile-Menü bei Resize zu Desktop
   useEffect(() => {
@@ -182,12 +230,14 @@ const Navbar = ({
     navigate('/', { replace: true });
     setDropdownOpen(false);
     setArchivOpen(false);
+    setTicketingOpen(false);
     setMobileMenuOpen(false);
   };
 
   const toggleDropdown = () => {
     clearHoverTimer(dropdownHoverCloseRef);
     setArchivOpen(false);
+    setTicketingOpen(false);
     setDropdownOpen((o) => !o);
   };
 
@@ -195,11 +245,13 @@ const Navbar = ({
     setMobileMenuOpen((prev) => !prev);
     setDropdownOpen(false);
     setArchivOpen(false);
+    setTicketingOpen(false);
   };
 
   const closeMobileMenu = () => {
     setMobileMenuOpen(false);
     setArchivOpen(false);
+    setTicketingOpen(false);
   };
 
   const handleOpenVerlauf = () => {
@@ -441,12 +493,40 @@ const Navbar = ({
     </Link>
   );
 
-  const renderSystemNavItem = () =>
-    user && canAccessTicketingSystem(user) ? (
-      <li>
-        <NavLink to={TICKETING_SYSTEM_PATH} className={({ isActive }) => `${navLinkClassName({ isActive })} navbar-link--system`} onClick={closeMobileMenu}>
-          <span className="navbar-link-inner">
-            <span className="navbar-link-icon" aria-hidden>
+  const renderSystemNavItem = (containerRef, triggerId, submenuId, enableHover = false) => {
+    if (!user || !canAccessTicketingSystem(user)) return null;
+    return (
+      <li
+        className="navbar-nav-archiv navbar-nav-ticketing"
+        ref={containerRef}
+        onMouseEnter={enableHover ? openTicketingHover : undefined}
+        onMouseLeave={enableHover ? scheduleTicketingClose : undefined}
+      >
+        <button
+          type="button"
+          className={`navbar-link navbar-archiv-trigger navbar-link--system${ticketingPathActive ? ' navbar-link--active' : ''}${ticketingOpen ? ' navbar-archiv-trigger--open' : ''}`}
+          aria-expanded={ticketingOpen}
+          aria-haspopup="true"
+          aria-controls={submenuId}
+          id={triggerId}
+          onClick={() => {
+            setDropdownOpen(false);
+            setArchivOpen(false);
+            if (!enableHover) {
+              setTicketingOpen((o) => !o);
+            }
+          }}
+          onKeyDown={(e) => {
+            if (enableHover && (e.key === 'Enter' || e.key === ' ')) {
+              e.preventDefault();
+              setDropdownOpen(false);
+              setArchivOpen(false);
+              setTicketingOpen((o) => !o);
+            }
+          }}
+        >
+          <span className="navbar-archiv-trigger-label">
+            <span className="navbar-link-icon navbar-archiv-trigger-icon" aria-hidden>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M12 2l8 4v6c0 5-3.5 9.5-8 10-4.5-.5-8-5-8-10V6l8-4z" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" />
                 <path d="M9 12l2 2 4-4" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
@@ -454,9 +534,71 @@ const Navbar = ({
             </span>
             Ticketing System
           </span>
-        </NavLink>
+          <span className="navbar-archiv-chevron" aria-hidden>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </span>
+        </button>
+        {ticketingOpen ? (
+          <div
+            id={submenuId}
+            className="navbar-dropdown navbar-archiv-dropdown"
+            role="menu"
+            aria-labelledby={triggerId}
+          >
+            <NavLink
+              to={TICKETING_LEAD_PATH}
+              className={() => archivDropdownLinkClass({ isActive: ticketingSection === 'lead' })}
+              onClick={closeMobileMenu}
+              role="menuitem"
+              end
+            >
+              <span className="navbar-dropdown-icon" aria-hidden>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2v10z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                </svg>
+              </span>
+              Lead
+            </NavLink>
+            {canManageTicketing ? (
+              <NavLink
+                to={TICKETING_MNP_PATH}
+                className={() => archivDropdownLinkClass({ isActive: ticketingSection === 'mnp' })}
+                onClick={closeMobileMenu}
+                role="menuitem"
+                end
+              >
+                <span className="navbar-dropdown-icon" aria-hidden>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M4 7h16M4 12h10M4 17h7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                  </svg>
+                </span>
+                MNP
+              </NavLink>
+            ) : null}
+            {canManageTicketing ? (
+              <NavLink
+                to={TICKETING_VORVERTRAG_PATH}
+                className={() => archivDropdownLinkClass({ isActive: ticketingSection === 'vorvertrag' })}
+                onClick={closeMobileMenu}
+                role="menuitem"
+                end
+              >
+                <span className="navbar-dropdown-icon" aria-hidden>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                    <path d="M14 2v6h6" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                  </svg>
+                </span>
+                Vorvertrag
+              </NavLink>
+            ) : null}
+          </div>
+        ) : null}
       </li>
-    ) : null;
+    );
+  };
 
   const renderLogsNavItem = () =>
     user && isAdmin(user) ? (
@@ -505,7 +647,7 @@ const Navbar = ({
       {renderImeisItem()}
       {renderVoucherItem()}
       {renderArchivItem(archivDesktopRef, archivDesktopTriggerId, archivDesktopSubmenuId, useHoverDropdowns)}
-      {renderSystemNavItem()}
+      {renderSystemNavItem(ticketingDesktopRef, ticketingDesktopTriggerId, ticketingDesktopSubmenuId, useHoverDropdowns)}
       {renderLogsNavItem()}
       {renderMarketingTshirtNavItem()}
     </>
@@ -521,7 +663,7 @@ const Navbar = ({
       {renderImeisItem()}
       {renderVoucherItem()}
       {renderArchivItem(archivMobileRef, archivMobileTriggerId, archivMobileSubmenuId)}
-      {renderSystemNavItem()}
+      {renderSystemNavItem(ticketingMobileRef, ticketingMobileTriggerId, ticketingMobileSubmenuId)}
       {renderLogsNavItem()}
       {renderMarketingTshirtNavItem()}
     </>

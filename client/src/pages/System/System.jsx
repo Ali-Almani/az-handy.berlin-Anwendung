@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import {
   canAccessTicketingSystem,
@@ -13,6 +13,12 @@ import {
   canWriteTicketingAnweisung,
   isAdmin
 } from '../../utils/roles';
+import {
+  TICKETING_LEAD_PATH,
+  TICKETING_MNP_PATH,
+  TICKETING_VORVERTRAG_PATH,
+  ticketingSectionFromPath
+} from '../../constants/routes';
 import {
   listVorvertraegeApi,
   createVorvertragApi,
@@ -178,8 +184,7 @@ function TicketingSectionMenu({
   setListTab,
   leadUnread,
   anweisungUnread,
-  canManageAuto,
-  canManageVorvertrag = false
+  canManageAuto
 }) {
   const [open, setOpen] = useState(false);
   const choose = (tab) => {
@@ -217,11 +222,6 @@ function TicketingSectionMenu({
             Nachrichten{leadUnread > 0 ? ` (${leadUnread})` : ''}
             {anweisungUnread ? <span className="system-tab-count">Anweisung</span> : null}
           </button>
-          {canManageVorvertrag ? (
-            <button type="button" role="menuitem" className={itemClass('erstellen')} onClick={() => choose('erstellen')}>
-              Vorvertrag / MNP
-            </button>
-          ) : null}
           {canManageAuto ? (
             <button type="button" role="menuitem" className={itemClass('auto')} onClick={() => choose('auto')}>
               Automatisierte Abfrage
@@ -422,6 +422,12 @@ function TicketListBar({
 
 const System = () => {
   const { user } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const ticketingSection = ticketingSectionFromPath(location.pathname);
+  const isLeadSection = ticketingSection === 'lead';
+  const isMnpSection = ticketingSection === 'mnp';
+  const isVorvertragSection = ticketingSection === 'vorvertrag';
   const [questionConfig, setQuestionConfig] = useTicketQuestionConfig({
     persist: canEditTicketingFragen(user)
   });
@@ -743,6 +749,33 @@ const System = () => {
   }, [user, listTab]);
 
   useEffect(() => {
+    if (!user) return;
+    if ((isMnpSection || isVorvertragSection) && !canManageTicketingSystem(user)) {
+      navigate(TICKETING_LEAD_PATH, { replace: true });
+      return;
+    }
+    if (isMnpSection) {
+      setListTab('erstellen');
+      setFormKind('mnp');
+      setLeadEditId('');
+      setNewTicketDraft(null);
+      setTicketDraftIsNew(false);
+      return;
+    }
+    if (isVorvertragSection) {
+      setListTab('erstellen');
+      setFormKind('vorvertrag');
+      setLeadEditId('');
+      setNewTicketDraft(null);
+      setTicketDraftIsNew(false);
+      return;
+    }
+    setListTab((prev) => (prev === 'erstellen' ? 'nachrichten' : prev));
+    setShowForm(false);
+    setActiveId(null);
+  }, [user, isLeadSection, isMnpSection, isVorvertragSection, navigate]);
+
+  useEffect(() => {
     if (!showForm || mode !== 'new' || formKind !== 'vorvertrag' || !navbarFiliale) return;
     setForm((prev) => (prev.filiale === navbarFiliale ? prev : { ...prev, filiale: navbarFiliale }));
   }, [showForm, mode, formKind, navbarFiliale]);
@@ -824,6 +857,7 @@ const System = () => {
     setOpenLeadId(ticket.id);
     setInboxTab(ticket.unread ? 'ungelesen' : 'gelesen');
     setListTab('nachrichten');
+    if (!isLeadSection) navigate(TICKETING_LEAD_PATH);
   };
 
   const openTicketFromNachricht = (id) => {
@@ -881,6 +915,7 @@ const System = () => {
     setListTab('erstellen');
     setError('');
     setSuccessToast(null);
+    navigate(mnpOnly ? TICKETING_MNP_PATH : TICKETING_VORVERTRAG_PATH);
     requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
 
@@ -1265,98 +1300,101 @@ const System = () => {
     setListTab,
     leadUnread,
     anweisungUnread: canSeeAnweisung ? anweisungUnread : false,
-    canManageAuto,
-    canManageVorvertrag
+    canManageAuto
   };
+
+  const sectionTitle = isMnpSection
+    ? 'Ticketing System · MNP'
+    : isVorvertragSection
+      ? 'Ticketing System · Vorvertrag'
+      : 'Ticketing System · Lead';
 
   return (
     <div className={`system-page container${listTab === 'nachrichten' ? ' system-page--nachrichten' : ''}`}>
-      <h1 className="system-page-title">Ticketing System</h1>
+      <h1 className="system-page-title">{sectionTitle}</h1>
 
       <div className="system-tabs" role="tablist" aria-label="Ticketing System Bereiche">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={listTab === 'nachrichten'}
-          className={`system-tab${listTab === 'nachrichten' ? ' system-tab--active' : ''}`}
-          onClick={() => setListTab('nachrichten')}
-        >
-          Nachrichten{leadUnread > 0 ? ` (${leadUnread})` : ''}
-          {canSeeAnweisung && anweisungUnread ? <span className="system-tab-count">Anweisung</span> : null}
-        </button>
-        {canManageVorvertrag ? (
+        {isLeadSection ? (
+          <>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={listTab === 'nachrichten'}
+              className={`system-tab${listTab === 'nachrichten' ? ' system-tab--active' : ''}`}
+              onClick={() => setListTab('nachrichten')}
+            >
+              Nachrichten{leadUnread > 0 ? ` (${leadUnread})` : ''}
+              {canSeeAnweisung && anweisungUnread ? <span className="system-tab-count">Anweisung</span> : null}
+            </button>
+            {canSeeOffen ? (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={listTab === 'offen'}
+                className={`system-tab${listTab === 'offen' ? ' system-tab--active' : ''}`}
+                onClick={() => {
+                  setListTab('offen');
+                  setArchivSearch('');
+                }}
+              >
+                Geöffnete Tickets ({offenVisibleCount})
+              </button>
+            ) : null}
+            {canManageVorvertrag ? (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={listTab === 'archiv'}
+                className={`system-tab${listTab === 'archiv' ? ' system-tab--active' : ''}`}
+                onClick={() => setListTab('archiv')}
+              >
+                Archiv ({archivVisibleCount})
+              </button>
+            ) : null}
+            {canManageAuto ? (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={listTab === 'auto'}
+                className={`system-tab${listTab === 'auto' ? ' system-tab--active' : ''}`}
+                onClick={() => setListTab('auto')}
+              >
+                Automatisierte Abfrage
+              </button>
+            ) : null}
+          </>
+        ) : null}
+        {isVorvertragSection ? (
           <button
             type="button"
             role="tab"
-            aria-selected={listTab === 'erstellen' && formKind !== 'mnp'}
-            className={`system-tab${listTab === 'erstellen' && formKind !== 'mnp' ? ' system-tab--active' : ''}`}
+            aria-selected
+            className="system-tab system-tab--active"
             onClick={() => {
               setListTab('erstellen');
               setFormKind('vorvertrag');
-              setShowForm(false);
-              setActiveId(null);
-              closeTicketEditor();
             }}
           >
             Vorvertrag
           </button>
         ) : null}
-        {canManageVorvertrag ? (
+        {isMnpSection ? (
           <button
             type="button"
             role="tab"
-            aria-selected={listTab === 'erstellen' && formKind === 'mnp'}
-            className={`system-tab${listTab === 'erstellen' && formKind === 'mnp' ? ' system-tab--active' : ''}`}
+            aria-selected
+            className="system-tab system-tab--active"
             onClick={() => {
               setListTab('erstellen');
               setFormKind('mnp');
-              setShowForm(false);
-              setActiveId(null);
-              closeTicketEditor();
             }}
           >
             MNP
           </button>
         ) : null}
-        {canSeeOffen ? (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={listTab === 'offen'}
-            className={`system-tab${listTab === 'offen' ? ' system-tab--active' : ''}`}
-            onClick={() => {
-              setListTab('offen');
-              setArchivSearch('');
-            }}
-          >
-            Geöffnete Tickets ({offenVisibleCount})
-          </button>
-        ) : null}
-        {canManageVorvertrag ? (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={listTab === 'archiv'}
-            className={`system-tab${listTab === 'archiv' ? ' system-tab--active' : ''}`}
-            onClick={() => setListTab('archiv')}
-          >
-            Archiv ({archivVisibleCount})
-          </button>
-        ) : null}
-        {canManageAuto ? (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={listTab === 'auto'}
-            className={`system-tab${listTab === 'auto' ? ' system-tab--active' : ''}`}
-            onClick={() => setListTab('auto')}
-          >
-            Automatisierte Abfrage
-          </button>
-        ) : null}
       </div>
 
-      {listTab !== 'nachrichten' && listTab !== 'offen' && listTab !== 'archiv' ? (
+      {isLeadSection && listTab !== 'nachrichten' && listTab !== 'offen' && listTab !== 'archiv' ? (
         <div className="system-section-bar">
           <TicketingSectionMenu {...sectionMenuProps} />
         </div>

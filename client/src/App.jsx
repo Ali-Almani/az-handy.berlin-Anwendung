@@ -5,7 +5,12 @@ import Login from './pages/Auth/Login';
 import Register from './pages/Auth/Register';
 import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute';
 import PartnerRestrictedRoute from './components/PartnerRestrictedRoute/PartnerRestrictedRoute';
-import { TICKETING_SYSTEM_PATH } from './constants/routes';
+import {
+  TICKETING_SYSTEM_PATH,
+  TICKETING_LEAD_PATH,
+  TICKETING_MNP_PATH,
+  TICKETING_VORVERTRAG_PATH
+} from './constants/routes';
 
 const Home = React.lazy(() => import('./pages/Home/Home'));
 const Dashboard = React.lazy(() => import('./pages/Dashboard/Dashboard'));
@@ -139,8 +144,9 @@ function App() {
           />
           <Route path="/dokumentation" element={<Navigate to="/benutzerhandbuch" replace />} />
           <Route path="/formular-center" element={<FormularCenter />} />
+          <Route path={TICKETING_SYSTEM_PATH} element={<Navigate to={TICKETING_LEAD_PATH} replace />} />
           <Route
-            path={TICKETING_SYSTEM_PATH}
+            path={TICKETING_LEAD_PATH}
             element={
               <ProtectedRoute>
                 <PartnerRestrictedRoute>
@@ -149,10 +155,30 @@ function App() {
               </ProtectedRoute>
             }
           />
-          <Route path="/system" element={<Navigate to={TICKETING_SYSTEM_PATH} replace />} />
-          <Route path="/system/vorvertrag" element={<Navigate to={TICKETING_SYSTEM_PATH} replace />} />
-          <Route path="/Ticketing System" element={<Navigate to={TICKETING_SYSTEM_PATH} replace />} />
-          <Route path="/TicketingSystem" element={<Navigate to={TICKETING_SYSTEM_PATH} replace />} />
+          <Route
+            path={TICKETING_MNP_PATH}
+            element={
+              <ProtectedRoute>
+                <PartnerRestrictedRoute>
+                  <System />
+                </PartnerRestrictedRoute>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path={TICKETING_VORVERTRAG_PATH}
+            element={
+              <ProtectedRoute>
+                <PartnerRestrictedRoute>
+                  <System />
+                </PartnerRestrictedRoute>
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/system" element={<Navigate to={TICKETING_LEAD_PATH} replace />} />
+          <Route path="/system/vorvertrag" element={<Navigate to={TICKETING_VORVERTRAG_PATH} replace />} />
+          <Route path="/Ticketing System" element={<Navigate to={TICKETING_LEAD_PATH} replace />} />
+          <Route path="/TicketingSystem" element={<Navigate to={TICKETING_LEAD_PATH} replace />} />
           <Route
             path="/logs"
             element={
