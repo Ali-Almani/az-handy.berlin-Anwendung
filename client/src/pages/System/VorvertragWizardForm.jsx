@@ -656,7 +656,7 @@ export default function VorvertragWizardForm({
           <span />
         )}
         {step < STEPS.length ? (
-          <button type="button" className="btn btn--primary btn--large" onClick={goNext} disabled={saving}>
+          <button type="button" className="btn btn--primary btn--small" onClick={goNext} disabled={saving}>
             Weiter
           </button>
         ) : (
