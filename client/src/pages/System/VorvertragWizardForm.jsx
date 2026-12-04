@@ -649,7 +649,7 @@ export default function VorvertragWizardForm({
 
       <div className="vorvertrag-actions vorvertrag-actions--wizard">
         {step > 1 ? (
-          <button type="button" className="btn btn--secondary" onClick={goBack} disabled={saving}>
+          <button type="button" className="btn btn--secondary btn--small" onClick={goBack} disabled={saving}>
             Zurück
           </button>
         ) : (
