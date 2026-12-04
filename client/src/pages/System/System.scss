@@ -12,6 +12,16 @@
   margin: $spacing-sm 0 $spacing-md;
 }
 
+.system-page-card {
+  .system-page-title {
+    margin: 0;
+  }
+
+  .card-body {
+    margin-bottom: 0;
+  }
+}
+
 .system-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -166,7 +176,8 @@
   }
 
   .system-page-title,
-  .system-tabs {
+  .system-tabs,
+  .system-page-card .card-header {
     display: none;
   }
 

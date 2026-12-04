@@ -1366,8 +1366,11 @@ const System = () => {
 
   return (
     <div className={`system-page container${listTab === 'nachrichten' ? ' system-page--nachrichten' : ''}`}>
-      <h1 className="system-page-title">{sectionTitle}</h1>
-
+      <div className="card system-page-card">
+      <div className="card-header">
+        <h1 className="card-title system-page-title">{sectionTitle}</h1>
+      </div>
+      <div className="card-body">
       <div className="system-tabs" role="tablist" aria-label="Ticketing System Bereiche">
         {isLeadSection ? (
           <>
@@ -1833,6 +1836,8 @@ const System = () => {
         )}
       </section>
       ) : null}
+      </div>
+      </div>
     </div>
   );
 };
