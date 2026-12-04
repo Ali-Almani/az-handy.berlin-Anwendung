@@ -1880,6 +1880,10 @@
   .vorvertrag-section:first-of-type {
     margin-top: 0;
   }
+
+  .vorvertrag-form-panel__head {
+    justify-content: flex-end;
+  }
 }
 
 .vorvertrag-steps {

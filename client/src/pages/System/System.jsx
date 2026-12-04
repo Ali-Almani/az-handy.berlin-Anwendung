@@ -1531,7 +1531,7 @@ const System = () => {
         </button>
       ) : null}
 
-      {listTab === 'erstellen' && isLeadSection ? (
+      {listTab === 'erstellen' && isLeadSection && !showForm ? (
         <div className="system-toolbar">
           {formKind !== 'mnp' ? (
             <button type="button" className="btn btn--primary" onClick={startNew} disabled={showForm}>

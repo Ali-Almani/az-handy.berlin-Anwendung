@@ -620,7 +620,6 @@ export default function VorvertragWizardForm({
       }}
     >
       <div className="vorvertrag-form-panel__head">
-        <h2>Neuer Vorvertrag</h2>
         {onCancel ? (
           <button type="button" className="btn btn--secondary btn--small" onClick={onCancel}>
             Abbrechen
@@ -657,7 +656,7 @@ export default function VorvertragWizardForm({
           <span />
         )}
         {step < STEPS.length ? (
-          <button type="button" className="btn btn--primary" onClick={goNext} disabled={saving}>
+          <button type="button" className="btn btn--primary btn--large" onClick={goNext} disabled={saving}>
             Weiter
           </button>
         ) : (
