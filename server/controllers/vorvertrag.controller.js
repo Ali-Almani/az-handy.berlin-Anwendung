@@ -424,7 +424,7 @@ export async function getVorvertrag(req, res) {
   const data = await loadStore();
   const entry = data.entries.find((e) => String(e.id) === id);
   if (!entry) {
-    return res.status(404).json({ success: false, message: 'Vorvertrag nicht gefunden.' });
+    return res.status(404).json({ success: false, message: 'Kundenauftrag nicht gefunden.' });
   }
   return res.json({ success: true, entry });
 }
@@ -485,7 +485,7 @@ export async function createVorvertrag(req, res) {
   writeAuditLog(req, {
     category: 'vorvertrag',
     action: normalized.entryType === 'mnp' ? 'vorvertrag.mnp.create' : 'vorvertrag.create',
-    summary: `${normalized.entryType === 'mnp' ? 'MNP' : 'Vorvertrag'} erstellt: ${customerLabel}`,
+    summary: `${normalized.entryType === 'mnp' ? 'MNP' : 'Kundenauftrag'} erstellt: ${customerLabel}`,
     meta: { entryId: entry.id, entryType: normalized.entryType, filiale: normalized.filiale }
   });
   return res.status(201).json({ success: true, entry: await enrichEntryForClient(entry) });
@@ -556,13 +556,13 @@ export async function updateVorvertrag(req, res) {
   });
 
   if (notFound === true) {
-    return res.status(404).json({ success: false, message: 'Vorvertrag nicht gefunden.' });
+    return res.status(404).json({ success: false, message: 'Kundenauftrag nicht gefunden.' });
   }
   const customerLabel = [updated?.kundeVorname, updated?.kundeNachname].filter(Boolean).join(' ') || id;
   writeAuditLog(req, {
     category: 'vorvertrag',
     action: updated?.entryType === 'mnp' ? 'vorvertrag.mnp.update' : 'vorvertrag.update',
-    summary: `${updated?.entryType === 'mnp' ? 'MNP' : 'Vorvertrag'} bearbeitet: ${customerLabel}`,
+    summary: `${updated?.entryType === 'mnp' ? 'MNP' : 'Kundenauftrag'} bearbeitet: ${customerLabel}`,
     meta: { entryId: id, entryType: updated?.entryType }
   });
   return res.json({ success: true, entry: await enrichEntryForClient(updated) });
@@ -614,7 +614,7 @@ export async function updateVorvertragTicketStatus(req, res) {
   });
 
   if (notFound === true) {
-    return res.status(404).json({ success: false, message: 'Vorvertrag nicht gefunden.' });
+    return res.status(404).json({ success: false, message: 'Kundenauftrag nicht gefunden.' });
   }
   writeAuditLog(req, {
     category: 'vorvertrag',
@@ -634,7 +634,7 @@ export async function deleteVorvertrag(req, res) {
     if (data.entries.length === before) return { value: true };
   });
   if (notFound === true) {
-    return res.status(404).json({ success: false, message: 'Vorvertrag nicht gefunden.' });
+    return res.status(404).json({ success: false, message: 'Kundenauftrag nicht gefunden.' });
   }
   writeAuditLog(req, {
     category: 'vorvertrag',

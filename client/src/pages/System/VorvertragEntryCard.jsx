@@ -196,7 +196,7 @@ export default function VorvertragEntryCard({
         ) : mnpOnly ? (
           <MetaChip accent>MNP</MetaChip>
         ) : (
-          'Vorvertrag'
+          'Kundenauftrag'
         )}
       </td>
       {showPriority ? (

@@ -1171,7 +1171,7 @@ const System = () => {
           type: 'success',
           message: formKind === 'mnp'
             ? 'MNP wurde aktualisiert. Der Eintrag in der Liste ist bearbeitbar.'
-            : 'Vorvertrag wurde aktualisiert. Der Eintrag in der Liste ist bearbeitbar.'
+            : 'Kundenauftrag wurde aktualisiert. Der Eintrag in der Liste ist bearbeitbar.'
         });
       } else {
         const res = await createVorvertragApi(payload);
@@ -1180,7 +1180,7 @@ const System = () => {
           type: 'success',
           message: formKind === 'mnp'
             ? 'MNP eingereicht. Der Eintrag steht in der Ticketing-Liste.'
-            : 'Vorvertrag eingereicht. Der Eintrag steht in der Ticketing-Liste.'
+            : 'Kundenauftrag eingereicht. Der Eintrag steht in der Ticketing-Liste.'
         });
       }
 
@@ -1361,7 +1361,7 @@ const System = () => {
   const sectionTitle = isMnpSection
     ? 'Ticketing System · MNP'
     : isVorvertragSection
-      ? 'Ticketing System · Vorvertrag'
+      ? 'Ticketing System · Kundenauftrag'
       : 'Ticketing System · Leads';
 
   return (
@@ -1437,7 +1437,7 @@ const System = () => {
                 setListTab('erstellen');
               }}
             >
-              Vorvertrag
+              Kundenauftrag
             </button>
             <button
               type="button"
@@ -1450,7 +1450,7 @@ const System = () => {
                 setActiveId(null);
               }}
             >
-              Geöffnete Vorvertrag ({offenVisibleCount})
+              Geöffnete Kundenauftrag ({offenVisibleCount})
             </button>
             <button
               type="button"
@@ -1535,7 +1535,7 @@ const System = () => {
         <div className="system-toolbar">
           {formKind !== 'mnp' ? (
             <button type="button" className="btn btn--primary" onClick={startNew} disabled={showForm}>
-              Neuer Vorvertrag
+              Neuer Kundenauftrag
             </button>
           ) : (
             <button type="button" className="btn btn--primary" onClick={startNewMnp} disabled={showForm}>
@@ -1702,7 +1702,7 @@ const System = () => {
               isMnpSection
                 ? 'Geöffnete MNP filtern'
                 : isVorvertragSection
-                  ? 'Geöffnete Vorvertrag filtern'
+                  ? 'Geöffnete Kundenauftrag filtern'
                   : 'Geöffnete Tickets filtern'
             }
             filter={offenFilter}
@@ -1734,7 +1734,7 @@ const System = () => {
                     setListTab('erstellen');
                   }}
                 >
-                  {isMnpSection ? 'Neues MNP' : 'Neuer Vorvertrag'}
+                  {isMnpSection ? 'Neues MNP' : 'Neuer Kundenauftrag'}
                 </button>
               ) : (
                 <button
@@ -1756,7 +1756,7 @@ const System = () => {
               isMnpSection
                 ? 'MNP-Archiv filtern'
                 : isVorvertragSection
-                  ? 'Vorvertrag-Archiv filtern'
+                  ? 'Kundenauftrag-Archiv filtern'
                   : 'Archiv filtern'
             }
             filter={archivFilter}

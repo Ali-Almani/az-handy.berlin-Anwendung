@@ -11,7 +11,7 @@ const CATEGORY_LABELS = {
   auth: 'Auth',
   user: 'Benutzer',
   imei: 'IMEI',
-  vorvertrag: 'Vorvertrag',
+  vorvertrag: 'Kundenauftrag',
   excel: 'Excel',
   voucher: 'Voucher',
   dashboard: 'Dashboard'

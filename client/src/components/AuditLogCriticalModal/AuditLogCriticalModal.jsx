@@ -7,7 +7,7 @@ const ACTION_LABELS = {
   'user.password.reset': 'Passwort zurückgesetzt',
   'imei.delete_all': 'Alle IMEIs gelöscht',
   'imei.accepted_archive.delete': 'Angenommen-Archiv gelöscht',
-  'vorvertrag.delete': 'Vorvertrag/MNP gelöscht'
+  'vorvertrag.delete': 'Kundenauftrag/MNP gelöscht'
 };
 
 function formatTime(iso) {

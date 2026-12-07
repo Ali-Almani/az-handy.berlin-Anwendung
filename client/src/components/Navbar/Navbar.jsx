@@ -591,7 +591,7 @@ const Navbar = ({
                     <path d="M14 2v6h6" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
                   </svg>
                 </span>
-                Vorvertrag
+                Kundenauftrag
               </NavLink>
             ) : null}
           </div>

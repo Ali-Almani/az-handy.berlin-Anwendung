@@ -593,7 +593,7 @@ export default function VorvertragWizardForm({
       {renderMitMnpChoice()}
       {mitMnp === 'nein' ? (
         <p className="vorvertrag-step-hint">
-          Kein MNP – Sie können den Vorvertrag jetzt einreichen.
+          Kein MNP – Sie können den Kundenauftrag jetzt einreichen.
         </p>
       ) : null}
       {mitMnp === 'ja' ? (
@@ -661,7 +661,7 @@ export default function VorvertragWizardForm({
           </button>
         ) : (
           <button type="submit" className="btn btn--primary" disabled={saving}>
-            {saving ? 'Speichern…' : 'Vorvertrag einreichen'}
+            {saving ? 'Speichern…' : 'Kundenauftrag einreichen'}
           </button>
         )}
       </div>

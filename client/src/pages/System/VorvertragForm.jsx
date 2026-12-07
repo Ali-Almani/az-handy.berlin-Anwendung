@@ -161,7 +161,7 @@ export default function VorvertragForm({
     <form className="vorvertrag-panel vorvertrag-form-panel vorvertrag-form-panel--edit" onSubmit={onSubmit}>
       <div className="vorvertrag-form-panel__head">
         <div className="vorvertrag-form-panel__title">
-          <h2>Vorvertrag bearbeiten</h2>
+          <h2>Kundenauftrag bearbeiten</h2>
           {ticketId ? <p className="vorvertrag-ticket-id">{ticketId}</p> : null}
         </div>
         {onCancel ? (
@@ -464,7 +464,7 @@ export default function VorvertragForm({
 
       <div className="vorvertrag-actions">
         <button type="submit" className="btn btn--primary" disabled={saving}>
-          {saving ? 'Speichern…' : mode === 'edit' ? 'Änderungen speichern' : 'Vorvertrag einreichen'}
+          {saving ? 'Speichern…' : mode === 'edit' ? 'Änderungen speichern' : 'Kundenauftrag einreichen'}
         </button>
       </div>
     </form>
