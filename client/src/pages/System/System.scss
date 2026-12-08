@@ -882,54 +882,36 @@
 }
 
 .vorvertrag-table-section--offen {
-  .vorvertrag-table {
-    width: 100%;
-    max-width: 100%;
-    table-layout: fixed;
-  }
-
-  .vorvertrag-table__th--staff,
   .vorvertrag-table .vorvertrag-ticket-row__mitarbeiter,
   .vorvertrag-table .vorvertrag-ticket-row__shop-mitarbeiter {
-    width: 6.6rem;
+    min-width: 7.4rem;
+    max-width: none;
+    overflow: visible;
+  }
+
+  .vorvertrag-ticket-row__mitarbeiter-select {
+    width: auto;
+    min-width: 7.4rem;
+    max-width: none;
+  }
+
+  .vorvertrag-table .vorvertrag-ticket-row__status {
+    width: 1%;
     min-width: 0;
-    max-width: 6.6rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    max-width: none;
+    overflow: visible;
   }
 
-  .vorvertrag-table__th--staff {
-    white-space: normal;
-    line-height: 1.15;
-  }
-
-  .vorvertrag-table .vorvertrag-ticket-row__status,
-  .vorvertrag-table__th--status {
-    width: 7rem;
-    min-width: 0;
-    max-width: 7rem;
-    overflow: hidden;
-  }
-
-  .vorvertrag-ticket-row__mitarbeiter-select,
   .vorvertrag-table select.form-input.vorvertrag-ticket-row__status-select,
   .vorvertrag-ticket-row__status-select {
-    width: 100%;
-    min-width: 0;
-    max-width: 100%;
+    width: auto;
+    min-width: 8.2rem;
+    max-width: none;
   }
 
   .vorvertrag-ticket-row__kundenbesuch-datum {
-    width: 100%;
-    max-width: 100%;
-  }
-
-  .vorvertrag-table .vorvertrag-ticket-row__filiale,
-  .vorvertrag-table .vorvertrag-ticket-row__priority,
-  .vorvertrag-table .vorvertrag-ticket-row__sprache,
-  .vorvertrag-table thead th:last-child,
-  .vorvertrag-ticket-row__actions {
-    min-width: 0;
+    width: 8.2rem;
+    max-width: 8.2rem;
   }
 }
 
