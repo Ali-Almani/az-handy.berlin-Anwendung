@@ -1089,6 +1089,12 @@ const System = () => {
     closeTicketEditor();
   };
 
+  const handleFotosChange = (entryId, fotos) => {
+    setEntries((prev) => (prev || []).map((item) => (
+      String(item.id) === String(entryId) ? { ...item, fotos: Array.isArray(fotos) ? fotos : [] } : item
+    )));
+  };
+
   const handleStaffNameChange = async (entry, field, value) => {
     if (!isAdmin(user) || !isLeadEntry(entry) || !entry?.id) return;
     const nextName = sanitizeMitarbeiterName(value);
@@ -1624,6 +1630,8 @@ const System = () => {
               mode={mode}
               ticketId={mode === 'edit' ? activeId : ''}
               editLog={activeEditLog}
+              fotos={entries.find((item) => item.id === activeId)?.fotos || []}
+              onFotosChange={handleFotosChange}
             />
           ) : (
             <VorvertragForm
@@ -1643,6 +1651,8 @@ const System = () => {
               mode={mode}
               ticketId={mode === 'edit' ? activeId : ''}
               editLog={activeEditLog}
+              fotos={entries.find((item) => item.id === activeId)?.fotos || []}
+              onFotosChange={handleFotosChange}
             />
           )}
         </div>
@@ -1828,6 +1838,7 @@ const System = () => {
                     showSprache={listTab !== 'archiv'}
                     canEditStaffNames={canEditStaffNames && listTab === 'offen'}
                     onStaffNameChange={handleStaffNameChange}
+                    onFotosChange={handleFotosChange}
                   />
                 ))}
               </tbody>

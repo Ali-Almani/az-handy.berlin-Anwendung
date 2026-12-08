@@ -1,0 +1,33 @@
+import fs from 'fs';
+import path from 'path';
+import multer from 'multer';
+import { getDataDir } from '../utils/filePersistence.js';
+
+export const VORVERTRAG_PHOTO_MAX_BYTES = 8 * 1024 * 1024;
+export const VORVERTRAG_PHOTO_DIR = () => path.join(getDataDir(), 'uploads', 'vorvertrag');
+
+function photoExt(file) {
+  const mime = String(file?.mimetype || '').toLowerCase();
+  if (mime === 'image/png') return '.png';
+  if (mime === 'image/webp') return '.webp';
+  return '.jpg';
+}
+
+export const vorvertragPhotoUpload = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => {
+      const dir = VORVERTRAG_PHOTO_DIR();
+      fs.mkdirSync(dir, { recursive: true });
+      cb(null, dir);
+    },
+    filename: (req, file, cb) => {
+      cb(null, `${Date.now()}-${Math.random().toString(36).slice(2, 10)}${photoExt(file)}`);
+    }
+  }),
+  limits: { fileSize: VORVERTRAG_PHOTO_MAX_BYTES, files: 1 },
+  fileFilter: (req, file, cb) => {
+    const mime = String(file?.mimetype || '').toLowerCase();
+    if (mime === 'image/jpeg' || mime === 'image/png' || mime === 'image/webp') cb(null, true);
+    else cb(new Error('Nur Bilder sind erlaubt.'));
+  }
+});

@@ -8,6 +8,7 @@ import {
 import { FILIALE_OPTIONS, normalizeEinsatzOrt } from '../../constants/einsatzorte';
 import { VORVERTRAG_ENTRY_TYPE_MNP } from './vorvertragEntryType';
 import VorvertragEditLog from './VorvertragEditLog';
+import TicketKamera from './TicketKamera';
 import TicketPriorityField from './TicketPriorityField';
 import TicketLanguageField from './TicketLanguageField';
 import { TICKET_PRIORITY_DEFAULT, normalizeTicketPriority } from './ticketPriority';
@@ -67,7 +68,9 @@ export default function MnpForm({
   saving = false,
   mode = 'new',
   ticketId = '',
-  editLog = []
+  editLog = [],
+  fotos = [],
+  onFotosChange
 }) {
   const [validationError, setValidationError] = useState('');
 
@@ -164,6 +167,14 @@ export default function MnpForm({
 
       {validationError ? (
         <p className="vorvertrag-step-error" role="alert">{validationError}</p>
+      ) : null}
+
+      {ticketId ? (
+        <TicketKamera
+          ticketId={ticketId}
+          fotos={fotos}
+          onFotosChange={(next) => onFotosChange?.(ticketId, next)}
+        />
       ) : null}
 
       <VorvertragEditLog items={editLog} />

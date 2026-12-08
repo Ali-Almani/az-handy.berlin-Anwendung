@@ -4,6 +4,7 @@ import VorvertragGeraetSuggestField from './VorvertragGeraetSuggestField';
 import VorvertragWizardForm from './VorvertragWizardForm';
 import MnpFieldsSection from './MnpFieldsSection';
 import VorvertragEditLog from './VorvertragEditLog';
+import TicketKamera from './TicketKamera';
 import { emptyMnpDetails, mnpDetailsFromEingabe } from './mnpConstants';
 import { FILIALE_OPTIONS, normalizeEinsatzOrt } from '../../constants/einsatzorte';
 import TicketPriorityField from './TicketPriorityField';
@@ -124,7 +125,9 @@ export default function VorvertragForm({
   saving = false,
   mode = 'new',
   ticketId = '',
-  editLog = []
+  editLog = [],
+  fotos = [],
+  onFotosChange
 }) {
   if (mode === 'new') {
     return (
@@ -459,6 +462,14 @@ export default function VorvertragForm({
         onChange={handleMnpChange}
         idPrefix="vv-mnp"
       />
+
+      {ticketId ? (
+        <TicketKamera
+          ticketId={ticketId}
+          fotos={fotos}
+          onFotosChange={(next) => onFotosChange?.(ticketId, next)}
+        />
+      ) : null}
 
       <VorvertragEditLog items={editLog} />
 

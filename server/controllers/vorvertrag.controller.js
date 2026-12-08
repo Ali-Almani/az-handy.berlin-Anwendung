@@ -1,4 +1,7 @@
+import fs from 'fs';
+import path from 'path';
 import User from '../models/User.js';
+import { getDataDir } from '../utils/filePersistence.js';
 import { readJsonStore, updateJsonStore } from '../utils/jsonClusterStore.js';
 import { normalizeUserId } from '../utils/normalizeUserId.js';
 import { FILIALE_OPTIONS, isValidFiliale, normalizeFiliale } from '../constants/einsatzorte.js';
@@ -100,12 +103,41 @@ async function enrichEntryForClient(entry) {
   );
   return {
     ...rest,
+    fotos: sanitizeTicketFotos(entry?.fotos),
     createdBy,
     lastEditedBy,
     mitarbeiterName,
     editLog,
     historyCount: Array.isArray(editHistory) ? editHistory.length : 0
   };
+}
+
+const TICKET_FOTO_PREFIX = '/uploads/vorvertrag/';
+const TICKET_FOTO_LIMIT = 40;
+
+function sanitizeTicketFotos(list) {
+  const out = [];
+  for (const raw of Array.isArray(list) ? list : []) {
+    const src = String(raw?.src || '').trim();
+    if (!src.startsWith(TICKET_FOTO_PREFIX) || src.includes('..')) continue;
+    const name = path.basename(src);
+    if (!name || name !== path.basename(name)) continue;
+    out.push({
+      id: String(raw?.id || '').trim() || newId('foto'),
+      src: `${TICKET_FOTO_PREFIX}${name}`,
+      name: String(raw?.name || 'Foto').trim().slice(0, 80) || 'Foto',
+      at: String(raw?.at || '').trim(),
+      uploadedBy: String(raw?.uploadedBy || '').trim().slice(0, 80)
+    });
+  }
+  return out.slice(-TICKET_FOTO_LIMIT);
+}
+
+function unlinkTicketFoto(src) {
+  const name = path.basename(String(src || ''));
+  if (!name || name !== path.basename(String(src || ''))) return;
+  const filePath = path.join(getDataDir(), 'uploads', 'vorvertrag', name);
+  fs.promises.unlink(filePath).catch(() => {});
 }
 
 function roleText(user) {
@@ -467,6 +499,7 @@ export async function createVorvertrag(req, res) {
       lastEditedBy: editor,
       ...normalized,
       id,
+      fotos: [],
       editHistory: [
         {
           id: newId('hist'),
@@ -625,17 +658,82 @@ export async function updateVorvertragTicketStatus(req, res) {
   return res.json({ success: true, entry: await enrichEntryForClient(updated) });
 }
 
+export async function addVorvertragPhoto(req, res) {
+  if (!(await requireTicketingManager(req, res))) return;
+  const id = String(req.params.id || '').trim();
+  if (!req.file?.filename) {
+    return res.status(400).json({ success: false, message: 'Kein Bild empfangen.' });
+  }
+  const editor = await editorFromReqAsync(req);
+  const now = new Date().toISOString();
+  const photo = {
+    id: newId('foto'),
+    src: `${TICKET_FOTO_PREFIX}${req.file.filename}`,
+    name: `Foto ${now.slice(0, 16).replace('T', ' ')}`,
+    at: now,
+    uploadedBy: editor.name || ''
+  };
+  let updated = null;
+  const notFound = await mutateStore((data) => {
+    const idx = data.entries.findIndex((e) => String(e.id) === id);
+    if (idx < 0) return { value: true };
+    const prev = data.entries[idx];
+    const fotos = sanitizeTicketFotos([...(Array.isArray(prev.fotos) ? prev.fotos : []), photo]).slice(-TICKET_FOTO_LIMIT);
+    updated = { ...prev, fotos, updatedAt: now };
+    data.entries[idx] = updated;
+  });
+  if (notFound === true) {
+    unlinkTicketFoto(photo.src);
+    return res.status(404).json({ success: false, message: 'Ticket nicht gefunden.' });
+  }
+  return res.json({ success: true, fotos: updated.fotos, entry: await enrichEntryForClient(updated) });
+}
+
+export async function deleteVorvertragPhoto(req, res) {
+  if (!(await requireTicketingManager(req, res))) return;
+  const id = String(req.params.id || '').trim();
+  const photoId = String(req.params.photoId || '').trim();
+  let removedSrc = '';
+  let updated = null;
+  const notFound = await mutateStore((data) => {
+    const idx = data.entries.findIndex((e) => String(e.id) === id);
+    if (idx < 0) return { value: true };
+    const prev = data.entries[idx];
+    const fotos = sanitizeTicketFotos(prev.fotos);
+    const removed = fotos.find((item) => item.id === photoId);
+    if (!removed) return { value: 'missing' };
+    removedSrc = removed.src;
+    updated = {
+      ...prev,
+      fotos: fotos.filter((item) => item.id !== photoId),
+      updatedAt: new Date().toISOString()
+    };
+    data.entries[idx] = updated;
+  });
+  if (notFound === true) {
+    return res.status(404).json({ success: false, message: 'Ticket nicht gefunden.' });
+  }
+  if (notFound === 'missing') {
+    return res.status(404).json({ success: false, message: 'Foto nicht gefunden.' });
+  }
+  unlinkTicketFoto(removedSrc);
+  return res.json({ success: true, fotos: updated.fotos, entry: await enrichEntryForClient(updated) });
+}
+
 export async function deleteVorvertrag(req, res) {
   if (!(await requireTicketingManager(req, res))) return;
   const id = String(req.params.id || '').trim();
+  let removedFotos = [];
   const notFound = await mutateStore((data) => {
-    const before = data.entries.length;
+    const prev = data.entries.find((e) => String(e.id) === id);
+    if (!prev) return { value: true };
+    removedFotos = sanitizeTicketFotos(prev.fotos);
     data.entries = data.entries.filter((e) => String(e.id) !== id);
-    if (data.entries.length === before) return { value: true };
   });
   if (notFound === true) {
     return res.status(404).json({ success: false, message: 'Kundenauftrag nicht gefunden.' });
   }
+  removedFotos.forEach((item) => unlinkTicketFoto(item.src));
   writeAuditLog(req, {
     category: 'vorvertrag',
     action: 'vorvertrag.delete',

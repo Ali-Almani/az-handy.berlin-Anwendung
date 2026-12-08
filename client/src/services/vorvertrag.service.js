@@ -33,6 +33,20 @@ export const deleteVorvertragApi = async (id) => {
   return res.data;
 };
 
+export const uploadVorvertragPhotoApi = async (id, file) => {
+  const form = new FormData();
+  form.append('photo', file);
+  const res = await api.post(`/vorvertrag/${encodeURIComponent(id)}/photos`, form, { timeout: 60000 });
+  return res.data;
+};
+
+export const deleteVorvertragPhotoApi = async (id, photoId) => {
+  const res = await api.delete(
+    `/vorvertrag/${encodeURIComponent(id)}/photos/${encodeURIComponent(photoId)}`
+  );
+  return res.data;
+};
+
 export const getInboxAnweisungApi = async () => {
   const res = await api.get('/vorvertrag/anweisung');
   return res.data;
