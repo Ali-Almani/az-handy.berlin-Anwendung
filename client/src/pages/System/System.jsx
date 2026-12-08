@@ -1694,7 +1694,7 @@ const System = () => {
       ) : null}
 
       {listTab === 'offen' || listTab === 'archiv' ? (
-      <section className="vorvertrag-table-section" ref={cardsSectionRef}>
+      <section className={`vorvertrag-table-section${listTab === 'offen' ? ' vorvertrag-table-section--offen' : ''}`} ref={cardsSectionRef}>
         {listTab === 'offen' ? (
           <TicketListBar
             idPrefix="offen-filter"
@@ -1801,7 +1801,7 @@ const System = () => {
                   <th className="vorvertrag-table__th--angebot">Angebot</th>
                   {listTab !== 'archiv' ? <th className="vorvertrag-table__th--meta">Priorität</th> : null}
                   {listTab !== 'archiv' ? <th className="vorvertrag-table__th--meta">Sprache</th> : null}
-                  <th>Status</th>
+                  <th className="vorvertrag-table__th--status">Status</th>
                   <th className="vorvertrag-table__th--staff">Marketing Mitarbeiter</th>
                   <th className="vorvertrag-table__th--staff">Bearbeiter</th>
                   <th className="vorvertrag-table__th--meta">Filiale</th>
