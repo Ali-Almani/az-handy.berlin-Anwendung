@@ -182,7 +182,7 @@ export default function MnpForm({
       <VorvertragEditLog items={editLog} />
 
       <div className="vorvertrag-actions">
-        <button type="submit" className="btn btn--primary" disabled={saving}>
+        <button type="submit" className="btn btn--primary btn--small" disabled={saving}>
           {saving ? 'Speichern…' : mode === 'edit' ? 'Änderungen speichern' : 'MNP einreichen'}
         </button>
       </div>
