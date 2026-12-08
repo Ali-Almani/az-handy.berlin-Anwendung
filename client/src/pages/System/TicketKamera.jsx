@@ -16,6 +16,7 @@ export default function TicketKamera({
 }) {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
+  const fileInputRef = useRef(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -101,6 +102,44 @@ export default function TicketKamera({
       setError(err?.response?.data?.message || err?.message || 'Foto konnte nicht gespeichert werden.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const addFiles = async (fileList) => {
+    const files = Array.from(fileList || []).filter((file) => (
+      ['image/jpeg', 'image/png', 'image/webp'].includes(String(file?.type || '').toLowerCase())
+    ));
+    if (!files.length) {
+      setError('Nur JPG, PNG oder WebP.');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      if (!ticketId) {
+        onDraftPhotosChange?.([
+          ...drafts,
+          ...files.map((file, index) => ({
+            id: `draft-${Date.now()}-${index}-${file.name}`,
+            src: URL.createObjectURL(file),
+            name: file.name,
+            file
+          }))
+        ]);
+        return;
+      }
+      let next = saved;
+      for (const file of files) {
+        const res = await uploadVorvertragPhotoApi(ticketId, file);
+        next = res?.fotos || res?.entry?.fotos || next;
+      }
+      onFotosChange?.(next);
+    } catch (err) {
+      setError(err?.response?.data?.message || err?.message || 'Bild konnte nicht hochgeladen werden.');
+    } finally {
+      setBusy(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
@@ -195,10 +234,25 @@ export default function TicketKamera({
         <section className="ticket-kamera-block">
           <div className="ticket-kamera-block__head">
             <h3 className="vorvertrag-section-title">Fotos</h3>
-            <button type="button" className="btn btn--outline btn--small" onClick={() => setOpen(true)}>
-              Kamera{items.length ? ` (${items.length})` : ''}
-            </button>
+            <div className="ticket-kamera-block__buttons">
+              <button type="button" className="btn btn--outline btn--small" onClick={() => setOpen(true)} disabled={busy}>
+                Kamera{items.length ? ` (${items.length})` : ''}
+              </button>
+              <label className="btn btn--outline btn--small offen-dokumente__upload">
+                {busy ? 'Laden…' : 'Hochladen'}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  disabled={busy}
+                  aria-label="Bilder hochladen"
+                  onChange={(event) => addFiles(event.target.files)}
+                />
+              </label>
+            </div>
           </div>
+          {error && !open ? <p className="ticket-kamera__error">{error}</p> : null}
           {items.length ? (
             <ul className="ticket-kamera__shots ticket-kamera__shots--inline">
               {items.map((photo) => (

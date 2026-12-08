@@ -536,11 +536,17 @@
 
 .ticket-kamera__head,
 .ticket-kamera__actions,
-.ticket-kamera-block__head {
+.ticket-kamera-block__head,
+.ticket-kamera-block__buttons {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.6rem;
+}
+
+.ticket-kamera-block__buttons {
+  justify-content: flex-end;
+  flex-wrap: wrap;
 }
 
 .ticket-kamera__head h3,
