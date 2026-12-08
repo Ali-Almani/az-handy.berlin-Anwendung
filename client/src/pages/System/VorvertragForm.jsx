@@ -127,7 +127,9 @@ export default function VorvertragForm({
   ticketId = '',
   editLog = [],
   fotos = [],
-  onFotosChange
+  onFotosChange,
+  draftPhotos = [],
+  onDraftPhotosChange
 }) {
   if (mode === 'new') {
     return (
@@ -144,6 +146,8 @@ export default function VorvertragForm({
         geraetSeed={geraetSeed}
         saving={saving}
         filialeOptions={filialeOptions}
+        draftPhotos={draftPhotos}
+        onDraftPhotosChange={onDraftPhotosChange}
       />
     );
   }

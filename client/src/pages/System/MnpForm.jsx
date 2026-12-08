@@ -70,7 +70,9 @@ export default function MnpForm({
   ticketId = '',
   editLog = [],
   fotos = [],
-  onFotosChange
+  onFotosChange,
+  draftPhotos = [],
+  onDraftPhotosChange
 }) {
   const [validationError, setValidationError] = useState('');
 
@@ -169,13 +171,13 @@ export default function MnpForm({
         <p className="vorvertrag-step-error" role="alert">{validationError}</p>
       ) : null}
 
-      {ticketId ? (
-        <TicketKamera
-          ticketId={ticketId}
-          fotos={fotos}
-          onFotosChange={(next) => onFotosChange?.(ticketId, next)}
-        />
-      ) : null}
+      <TicketKamera
+        ticketId={ticketId}
+        fotos={fotos}
+        onFotosChange={(next) => onFotosChange?.(ticketId, next)}
+        draftPhotos={draftPhotos}
+        onDraftPhotosChange={onDraftPhotosChange}
+      />
 
       <VorvertragEditLog items={editLog} />
 

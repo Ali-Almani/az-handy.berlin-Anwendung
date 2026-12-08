@@ -10,6 +10,8 @@ export default function TicketKamera({
   ticketId,
   fotos = [],
   onFotosChange,
+  draftPhotos = [],
+  onDraftPhotosChange,
   compact = false
 }) {
   const videoRef = useRef(null);
@@ -18,7 +20,9 @@ export default function TicketKamera({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [preview, setPreview] = useState('');
-  const items = Array.isArray(fotos) ? fotos : [];
+  const saved = Array.isArray(fotos) ? fotos : [];
+  const drafts = Array.isArray(draftPhotos) ? draftPhotos : [];
+  const items = ticketId ? saved : drafts;
 
   const closeCamera = () => {
     stopStream(streamRef.current);
@@ -66,7 +70,7 @@ export default function TicketKamera({
 
   const capture = async () => {
     const video = videoRef.current;
-    if (!video || !ticketId || busy || !video.videoWidth) return;
+    if (!video || busy || !video.videoWidth) return;
     setBusy(true);
     setError('');
     try {
@@ -79,6 +83,18 @@ export default function TicketKamera({
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
       if (!blob) throw new Error('Bild konnte nicht erstellt werden.');
       const file = new File([blob], `foto-${Date.now()}.jpg`, { type: 'image/jpeg' });
+      if (!ticketId) {
+        onDraftPhotosChange?.([
+          ...drafts,
+          {
+            id: `draft-${Date.now()}`,
+            src: URL.createObjectURL(file),
+            name: file.name,
+            file
+          }
+        ]);
+        return;
+      }
       const res = await uploadVorvertragPhotoApi(ticketId, file);
       onFotosChange?.(res?.fotos || res?.entry?.fotos || []);
     } catch (err) {
@@ -89,8 +105,14 @@ export default function TicketKamera({
   };
 
   const removePhoto = async (photo) => {
-    if (!ticketId || !photo?.id || busy) return;
+    if (!photo?.id || busy) return;
     if (!window.confirm('Dieses Foto löschen?')) return;
+    if (!ticketId) {
+      if (String(photo.src || '').startsWith('blob:')) URL.revokeObjectURL(photo.src);
+      onDraftPhotosChange?.(drafts.filter((item) => item.id !== photo.id));
+      if (preview === photo.src) setPreview('');
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -153,8 +175,6 @@ export default function TicketKamera({
     </button>,
     document.body
   ) : null;
-
-  if (!ticketId) return null;
 
   return (
     <>

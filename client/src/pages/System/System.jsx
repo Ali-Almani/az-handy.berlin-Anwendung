@@ -23,6 +23,7 @@ import {
   listVorvertraegeApi,
   createVorvertragApi,
   updateVorvertragApi,
+  uploadVorvertragPhotoApi,
   updateVorvertragTicketStatusApi,
   deleteVorvertragApi,
   getInboxAnweisungApi
@@ -447,6 +448,7 @@ const System = () => {
   const [form, setForm] = useState(emptyVorvertragForm);
   const [geraetSeed, setGeraetSeed] = useState('');
   const [mode, setMode] = useState('new');
+  const [draftPhotos, setDraftPhotos] = useState([]);
   const [formKind, setFormKind] = useState('vorvertrag');
   const [listTab, setListTab] = useState('nachrichten');
   const [inboxTab, setInboxTab] = useState('ungelesen');
@@ -836,6 +838,7 @@ const System = () => {
     setShowForm(true);
     setError('');
     setSuccessToast(null);
+    clearDraftPhotos();
     requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
 
@@ -856,6 +859,7 @@ const System = () => {
     setShowForm(true);
     setError('');
     setSuccessToast(null);
+    clearDraftPhotos();
     requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
 
@@ -946,6 +950,7 @@ const System = () => {
       return;
     }
     const mnpOnly = isMnpOnlyEntry(entry);
+    clearDraftPhotos();
     setFormKind(mnpOnly ? 'mnp' : 'vorvertrag');
     setActiveId(entry.id);
     const nextForm = mnpOnly ? formFromMnpEntry(entry) : formFromEntry(entry);
@@ -965,6 +970,7 @@ const System = () => {
   };
 
   const cancelForm = () => {
+    clearDraftPhotos();
     setShowForm(false);
     setActiveId(null);
     closeTicketEditor();
@@ -1089,6 +1095,15 @@ const System = () => {
     closeTicketEditor();
   };
 
+  const clearDraftPhotos = () => {
+    setDraftPhotos((prev) => {
+      prev.forEach((photo) => {
+        if (String(photo?.src || '').startsWith('blob:')) URL.revokeObjectURL(photo.src);
+      });
+      return [];
+    });
+  };
+
   const handleFotosChange = (entryId, fotos) => {
     setEntries((prev) => (prev || []).map((item) => (
       String(item.id) === String(entryId) ? { ...item, fotos: Array.isArray(fotos) ? fotos : [] } : item
@@ -1182,11 +1197,26 @@ const System = () => {
       } else {
         const res = await createVorvertragApi(payload);
         savedId = res?.entry?.id || null;
+        let photoNote = '';
+        if (savedId && draftPhotos.length) {
+          try {
+            let fotos = [];
+            for (const photo of draftPhotos) {
+              if (!photo?.file) continue;
+              const uploaded = await uploadVorvertragPhotoApi(savedId, photo.file);
+              fotos = uploaded?.fotos || fotos;
+            }
+            if (fotos.length) handleFotosChange(savedId, fotos);
+          } catch (photoErr) {
+            photoNote = photoErr?.response?.data?.message || photoErr?.message || 'Fotos konnten nicht gespeichert werden.';
+          }
+        }
+        const savedText = formKind === 'mnp'
+          ? 'MNP eingereicht. Der Eintrag steht in der Ticketing-Liste.'
+          : 'Kundenauftrag eingereicht. Der Eintrag steht in der Ticketing-Liste.';
         setSuccessToast({
           type: 'success',
-          message: formKind === 'mnp'
-            ? 'MNP eingereicht. Der Eintrag steht in der Ticketing-Liste.'
-            : 'Kundenauftrag eingereicht. Der Eintrag steht in der Ticketing-Liste.'
+          message: photoNote ? `${savedText} ${photoNote}` : savedText
         });
       }
 
@@ -1632,6 +1662,8 @@ const System = () => {
               editLog={activeEditLog}
               fotos={entries.find((item) => item.id === activeId)?.fotos || []}
               onFotosChange={handleFotosChange}
+              draftPhotos={draftPhotos}
+              onDraftPhotosChange={setDraftPhotos}
             />
           ) : (
             <VorvertragForm
@@ -1653,6 +1685,8 @@ const System = () => {
               editLog={activeEditLog}
               fotos={entries.find((item) => item.id === activeId)?.fotos || []}
               onFotosChange={handleFotosChange}
+              draftPhotos={draftPhotos}
+              onDraftPhotosChange={setDraftPhotos}
             />
           )}
         </div>

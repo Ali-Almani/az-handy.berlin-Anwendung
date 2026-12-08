@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { COUNTRY_OPTIONS } from './countries';
 import MnpFieldsSection from './MnpFieldsSection';
 import VorvertragGeraetSuggestField from './VorvertragGeraetSuggestField';
+import TicketKamera from './TicketKamera';
 import { patchFromImeisMonate, verfuegbarkeitFilialeOptions } from './vorvertragGeraeteUtils';
 import { emptyMnpDetails, validateMnpDetailsForSubmit } from './mnpConstants';
 import {
@@ -35,7 +36,9 @@ export default function VorvertragWizardForm({
   geraeteLoading = false,
   geraetSeed = '',
   saving = false,
-  filialeOptions = []
+  filialeOptions = [],
+  draftPhotos = [],
+  onDraftPhotosChange
 }) {
   const [step, setStep] = useState(1);
   const [kundenArt, setKundenArt] = useState('');
@@ -646,6 +649,11 @@ export default function VorvertragWizardForm({
       {step === 3 && renderStep3()}
       {step === 4 && renderStep4()}
       {step === 5 && renderStep5()}
+
+      <TicketKamera
+        draftPhotos={draftPhotos}
+        onDraftPhotosChange={onDraftPhotosChange}
+      />
 
       <div className="vorvertrag-actions vorvertrag-actions--wizard">
         {step > 1 ? (
