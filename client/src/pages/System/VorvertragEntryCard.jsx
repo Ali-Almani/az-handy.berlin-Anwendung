@@ -12,7 +12,9 @@ import {
   displayTicketShop2,
   displayTicketReservieren,
   RESERVIEREN_RESERVIERT,
-  shopOptionLabel
+  shopOptionLabel,
+  berlinCalendarDate,
+  berlinClockTime
 } from './callcenterLeadData';
 import {
   normalizeVorvertragTicketStatus,
@@ -107,6 +109,21 @@ function StaffNameEditor({
   );
 }
 
+function statusChangeStamp(entry) {
+  const savedDate = String(entry?.statusGeaendertDatum || '').trim();
+  const savedTime = String(entry?.statusGeaendertZeit || '').trim().slice(0, 5);
+  if (savedDate) return { datum: savedDate, zeit: savedTime };
+  const log = Array.isArray(entry?.editLog) ? entry.editLog : [];
+  const hit = log.find((item) => {
+    if (item?.action === 'status_changed') return true;
+    const changes = Array.isArray(item?.changes) ? item.changes : [];
+    return changes.some((change) => change?.field === 'Status');
+  });
+  const at = new Date(hit?.timestamp || '');
+  if (Number.isNaN(at.getTime())) return { datum: '', zeit: '' };
+  return { datum: berlinCalendarDate(at), zeit: berlinClockTime(at) };
+}
+
 function formatDatum(value) {
   const raw = String(value ?? '').trim();
   if (!raw) return '—';
@@ -181,6 +198,7 @@ export default function VorvertragEntryCard({
   const shop1 = displayTicketShop1(entry);
   const shop2 = displayTicketShop2(entry);
   const reservieren = displayTicketReservieren(entry);
+  const statusWhen = statusChangeStamp(entry);
 
   return (
     <tr
@@ -221,12 +239,10 @@ export default function VorvertragEntryCard({
             disabled={statusSaving}
             onChange={(ev) => onStatusChange?.(entry, ev.target.value)}
           />
-          {String(entry?.statusGeaendertDatum || '').trim() ? (
+          {statusWhen.datum ? (
             <p className="vorvertrag-ticket-row__status-when">
-              <span>{formatDatum(entry.statusGeaendertDatum)}</span>
-              {String(entry?.statusGeaendertZeit || '').trim() ? (
-                <span>{String(entry.statusGeaendertZeit).slice(0, 5)}</span>
-              ) : null}
+              <span>{formatDatum(statusWhen.datum)}</span>
+              {statusWhen.zeit ? <span>{statusWhen.zeit}</span> : null}
             </p>
           ) : null}
           {ticketStatus === 'Kundenbesuch' ? (
