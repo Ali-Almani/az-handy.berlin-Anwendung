@@ -1711,8 +1711,50 @@ export function rememberMitarbeiter(ticket, name) {
   };
 }
 
+function addSanitizedName(names, value) {
+  const name = sanitizeMitarbeiterName(value);
+  if (!name || name === 'Unbekannt' || names.includes(name)) return;
+  names.push(name);
+}
+
+function writtenBearbeiterNames(entry) {
+  const names = [];
+  for (let n = KONTAKTVERSUCH_MAX; n >= 1; n -= 1) {
+    addSanitizedName(names, entry?.[kontaktversuchBearbeiterKey(n)]);
+  }
+  const details = entry?.eingabeDetails || {};
+  const mnp = details.mnpDetails && typeof details.mnpDetails === 'object' ? details.mnpDetails : {};
+  addSanitizedName(names, mnp.mitarbeiter);
+  addSanitizedName(names, details.mitarbeiter);
+  if (names.length || displayTicketReservieren(entry) !== RESERVIEREN_RESERVIERT) return names;
+  const log = Array.isArray(entry?.editLog) ? entry.editLog : [];
+  for (const item of log) {
+    const changes = Array.isArray(item?.changes) ? item.changes : [];
+    const reserved = changes.some((change) => (
+      change?.field === 'reservieren'
+      && String(change?.to || '').trim() === RESERVIEREN_RESERVIERT
+    ));
+    if (reserved) {
+      addSanitizedName(names, item?.editorName);
+      if (names.length) break;
+    }
+  }
+  if (!names.length) {
+    for (const item of log) {
+      addSanitizedName(names, item?.editorName);
+      if (names.length) break;
+    }
+  }
+  if (!names.length) addSanitizedName(names, entry?.lastEditedBy?.name);
+  if (!names.length) addSanitizedName(names, entry?.createdBy?.name);
+  if (!names.length) addSanitizedName(names, entry?.createdBy?.userName);
+  return names;
+}
+
 export function collectShopMitarbeiterNames(entry) {
-  return storedShopMitarbeiterNames(entry);
+  const stored = storedShopMitarbeiterNames(entry);
+  if (stored.length) return stored;
+  return writtenBearbeiterNames(entry);
 }
 
 export function withShopMitarbeiter(ticket, name) {
