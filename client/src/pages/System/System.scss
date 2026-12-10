@@ -1265,6 +1265,12 @@
   gap: 0.25rem;
 }
 
+.vorvertrag-ticket-row__status-when {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
 .vorvertrag-table .vorvertrag-ticket-row__status,
 .vorvertrag-table .vorvertrag-ticket-row__mitarbeiter,
 .vorvertrag-table .vorvertrag-ticket-row__shop-mitarbeiter,

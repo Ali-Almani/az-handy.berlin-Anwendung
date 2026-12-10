@@ -150,6 +150,7 @@ export default function VorvertragEntryCard({
   canDelete = false,
   onStatusChange,
   onKundenbesuchDatumChange,
+  onKundenrueckmeldungWhenChange,
   statusSaving = false,
   highlighted = false,
   fallbackMitarbeiter = '',
@@ -221,6 +222,36 @@ export default function VorvertragEntryCard({
             disabled={statusSaving}
             onChange={(ev) => onStatusChange?.(entry, ev.target.value)}
           />
+          <div className="vorvertrag-ticket-row__status-when">
+            <label className="vorvertrag-ticket-row__kundenbesuch-datum">
+              <input
+                className="form-input"
+                type="date"
+                value={String(entry?.statusGeaendertDatum || '').trim()}
+                disabled={statusSaving}
+                aria-label={`Datum der Statusänderung für ${name}`}
+                onClick={(ev) => ev.stopPropagation()}
+                onChange={(ev) => onKundenrueckmeldungWhenChange?.(entry, {
+                  statusGeaendertDatum: ev.target.value
+                })}
+              />
+            </label>
+            {ticketStatus === 'Kundenrückmeldung' ? (
+              <label className="vorvertrag-ticket-row__kundenbesuch-datum">
+                <input
+                  className="form-input"
+                  type="time"
+                  value={String(entry?.statusGeaendertZeit || '').slice(0, 5)}
+                  disabled={statusSaving}
+                  aria-label={`Zeit der Statusänderung für ${name}`}
+                  onClick={(ev) => ev.stopPropagation()}
+                  onChange={(ev) => onKundenrueckmeldungWhenChange?.(entry, {
+                    statusGeaendertZeit: ev.target.value
+                  })}
+                />
+              </label>
+            ) : null}
+          </div>
           {ticketStatus === 'Kundenbesuch' ? (
             <label className="vorvertrag-ticket-row__kundenbesuch-datum">
               <input

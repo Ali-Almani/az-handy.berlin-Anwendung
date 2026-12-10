@@ -662,12 +662,20 @@ export async function updateVorvertragTicketStatus(req, res) {
     const kundenbesuchDatum = String(
       req.body?.kundenbesuchDatum ?? prev.kundenbesuchDatum ?? ''
     ).trim().slice(0, 10);
+    const statusGeaendertDatum = String(
+      req.body?.statusGeaendertDatum ?? prev.statusGeaendertDatum ?? ''
+    ).trim().slice(0, 10);
+    const statusGeaendertZeit = String(
+      req.body?.statusGeaendertZeit ?? prev.statusGeaendertZeit ?? ''
+    ).trim().slice(0, 5);
     const filiale = String(req.body?.filiale ?? prev.filiale ?? '').trim();
 
     updated = {
       ...prev,
       ticketStatus,
       kundenbesuchDatum,
+      statusGeaendertDatum,
+      statusGeaendertZeit,
       filiale: filiale || prev.filiale,
       updatedAt: now,
       lastEditedBy: editor,

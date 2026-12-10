@@ -219,6 +219,8 @@ function emptyTicket(waId, name, at, existingTickets = []) {
     shopMitarbeiter: '',
     shopMitarbeiterNames: [],
     kundenbesuchDatum: '',
+    statusGeaendertDatum: '',
+    statusGeaendertZeit: '',
     geoeffnetAt: '',
     lastOpenedAt: '',
     dokumente: [],
@@ -630,7 +632,7 @@ export async function patchWhatsAppTicket(ticketId, patch) {
     const allowed = [
       'shop', 'unread', 'ticketStatus', 'sprache', 'rufnummer', 'customerName', 'ticketNr',
       'o2Kunde', 'angebot', 'produktNotiz', 'stadt', 'marketingNotiz',
-      'terminDatum', 'terminZeit', 'mocKn', 'geoeffnetAt', 'lastOpenedAt', 'nachrichtArt', 'mitarbeiterName', 'mitarbeiterNames', 'shopMitarbeiter', 'shopMitarbeiterNames', 'shop1', 'shop2', 'reservieren', 'kundenbesuchDatum', 'priority',
+      'terminDatum', 'terminZeit', 'mocKn', 'geoeffnetAt', 'lastOpenedAt', 'nachrichtArt', 'mitarbeiterName', 'mitarbeiterNames', 'shopMitarbeiter', 'shopMitarbeiterNames', 'shop1', 'shop2', 'reservieren', 'kundenbesuchDatum', 'statusGeaendertDatum', 'statusGeaendertZeit', 'priority',
       'welcomeAutoSent', 'autoQuestionField', 'autoQuestionDueAt', 'autoQuestionQueue', 'autoAnswers', 'customAnswers',
       'textFollowupDueAt', 'textFollowupSent', 'abholbereitAutoSent', 'erledigtAutoSent', 'finaleAutoSent', 'ticketIdNoticeSent', 'kontaktversuchCount', 'editLog',
       ...Array.from({ length: 20 }, (_, i) => i + 1).flatMap((n) => ([

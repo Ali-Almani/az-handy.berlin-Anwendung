@@ -1044,6 +1044,8 @@ export function emptyLeadForm() {
     shop2: '',
     reservieren: RESERVIEREN_FREI,
     kundenbesuchDatum: '',
+    statusGeaendertDatum: '',
+    statusGeaendertZeit: '',
     shop: '',
     ticketStatus: VORVERTRAG_TICKET_STATUS_DEFAULT,
     priority: TICKET_PRIORITY_DEFAULT,
@@ -1078,6 +1080,8 @@ const TICKET_FORM_PRESERVE_KEYS = [
   'shop2',
   'reservieren',
   'kundenbesuchDatum',
+  'statusGeaendertDatum',
+  'statusGeaendertZeit',
   'kontaktversuchCount'
 ];
 
@@ -1246,6 +1250,8 @@ const LEAD_FIELD_LABELS = {
   shop: 'Filiale',
   ticketStatus: 'Status',
   kundenbesuchDatum: 'Datum erreicht',
+  statusGeaendertDatum: 'Status Datum',
+  statusGeaendertZeit: 'Status Zeit',
   priority: 'Priorität',
   sprache: 'Sprache',
   mitarbeiterName: 'Marketing Mitarbeiter',
@@ -2269,6 +2275,8 @@ export function leadToNeuEntry(lead) {
     shopMitarbeiter: sanitizeMitarbeiterName(lead.shopMitarbeiter) || storedShopMitarbeiterNames(lead)[0] || '',
     shopMitarbeiterNames: storedShopMitarbeiterNames(lead),
     kundenbesuchDatum: String(lead?.kundenbesuchDatum || '').trim(),
+    statusGeaendertDatum: String(lead?.statusGeaendertDatum || '').trim(),
+    statusGeaendertZeit: String(lead?.statusGeaendertZeit || '').trim(),
     lastOpenedAt: String(lead?.lastOpenedAt || '').trim(),
     editLog: Array.isArray(lead.editLog) ? lead.editLog : []
   };
@@ -2304,6 +2312,8 @@ function hydrateLeadTicket(t) {
       .filter((item) => !isDokumentHidden(item, t?.dokumenteHidden)),
     dokumenteHidden: sanitizeDokumenteHidden(t?.dokumenteHidden),
     kundenbesuchDatum: String(t?.kundenbesuchDatum || '').trim(),
+    statusGeaendertDatum: String(t?.statusGeaendertDatum || '').trim(),
+    statusGeaendertZeit: String(t?.statusGeaendertZeit || '').slice(0, 5),
     kontaktversuchCount: kontaktversuchCountFor(t),
     mitarbeiterNames: storedMitarbeiterNames(withChannel),
     editLog: Array.isArray(t?.editLog) ? t.editLog : [],
