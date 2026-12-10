@@ -1267,8 +1267,14 @@
 
 .vorvertrag-ticket-row__status-when {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 0.62rem;
+  line-height: 1.2;
+  color: $text-light;
+  white-space: nowrap;
 }
 
 .vorvertrag-table .vorvertrag-ticket-row__status,

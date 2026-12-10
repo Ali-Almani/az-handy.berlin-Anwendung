@@ -1351,59 +1351,6 @@ const System = () => {
     }
   };
 
-  const handleKundenrueckmeldungWhenChange = async (entry, patch) => {
-    const id = entry?.id;
-    if (!id) return;
-    const datum = String(patch?.statusGeaendertDatum ?? entry?.statusGeaendertDatum ?? '').trim().slice(0, 10);
-    const zeit = String(patch?.statusGeaendertZeit ?? entry?.statusGeaendertZeit ?? '').trim().slice(0, 5);
-    if (
-      String(entry?.statusGeaendertDatum || '') === datum
-      && String(entry?.statusGeaendertZeit || '').slice(0, 5) === zeit
-    ) return;
-
-    if (isLeadEntry(entry)) {
-      setLeadTickets((prev) =>
-        prev.map((t) => {
-          if (t.id !== id) return t;
-          const next = { ...t, statusGeaendertDatum: datum, statusGeaendertZeit: zeit };
-          const changes = [
-            leadFieldChange(t, 'statusGeaendertDatum', datum),
-            leadFieldChange(t, 'statusGeaendertZeit', zeit)
-          ].filter(Boolean);
-          const saved = changes.length
-            ? appendLeadEditLog(next, {
-              editorName: sanitizeMitarbeiterName(defaultMitarbeiter),
-              changes
-            })
-            : next;
-          persistLiveTicket(saved);
-          return saved;
-        })
-      );
-      return;
-    }
-
-    setStatusSavingId(id);
-    setError('');
-    setEntries((prev) => prev.map((item) => (
-      item.id === id
-        ? { ...item, statusGeaendertDatum: datum, statusGeaendertZeit: zeit }
-        : item
-    )));
-    try {
-      await updateVorvertragTicketStatusApi(id, entry.ticketStatus, {
-        statusGeaendertDatum: datum,
-        statusGeaendertZeit: zeit
-      });
-      await loadList({ silent: true });
-    } catch (err) {
-      await loadList({ silent: true });
-      setError(err.response?.data?.message || err.message || 'Datum konnte nicht gespeichert werden.');
-    } finally {
-      setStatusSavingId('');
-    }
-  };
-
   const handleDeleteOffenTicket = async (entry) => {
     const id = entry?.id;
     if (!id || !isAdmin(user)) return;
@@ -1929,7 +1876,6 @@ const System = () => {
                     canDelete={canDeleteOffenTicket && listTab === 'offen'}
                     onStatusChange={handleStatusChange}
                     onKundenbesuchDatumChange={handleKundenbesuchDatumChange}
-                    onKundenrueckmeldungWhenChange={handleKundenrueckmeldungWhenChange}
                     statusSaving={statusSavingId === entry.id}
                     highlighted={highlightedId === entry.id || leadEditId === entry.id}
                     fallbackMitarbeiter={defaultMitarbeiter}
