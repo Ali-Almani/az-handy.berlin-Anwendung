@@ -113,24 +113,54 @@ async function enrichEntryForClient(entry) {
 }
 
 const TICKET_FOTO_PREFIX = '/uploads/vorvertrag/';
+const TICKET_FOTO_API_PREFIX = '/api/vorvertrag/files/';
 const TICKET_FOTO_LIMIT = 40;
+
+function ticketFotoFileName(src) {
+  const value = String(src || '').trim();
+  const fromUpload = value.startsWith(TICKET_FOTO_PREFIX) ? value.slice(TICKET_FOTO_PREFIX.length) : '';
+  const fromApi = value.startsWith(TICKET_FOTO_API_PREFIX) ? value.slice(TICKET_FOTO_API_PREFIX.length) : '';
+  const name = path.basename(fromUpload || fromApi);
+  if (!name || !/^[A-Za-z0-9._-]+$/.test(name)) return '';
+  return name;
+}
+
+function publicTicketFotoSrc(name) {
+  return `${TICKET_FOTO_API_PREFIX}${name}`;
+}
 
 function sanitizeTicketFotos(list) {
   const out = [];
   for (const raw of Array.isArray(list) ? list : []) {
-    const src = String(raw?.src || '').trim();
-    if (!src.startsWith(TICKET_FOTO_PREFIX) || src.includes('..')) continue;
-    const name = path.basename(src);
-    if (!name || name !== path.basename(name)) continue;
+    const name = ticketFotoFileName(raw?.src);
+    if (!name) continue;
     out.push({
       id: String(raw?.id || '').trim() || newId('foto'),
-      src: `${TICKET_FOTO_PREFIX}${name}`,
+      src: publicTicketFotoSrc(name),
       name: String(raw?.name || 'Foto').trim().slice(0, 80) || 'Foto',
       at: String(raw?.at || '').trim(),
       uploadedBy: String(raw?.uploadedBy || '').trim().slice(0, 80)
     });
   }
   return out.slice(-TICKET_FOTO_LIMIT);
+}
+
+export function serveVorvertragPhoto(req, res) {
+  const name = ticketFotoFileName(`${TICKET_FOTO_API_PREFIX}${req.params.name || ''}`);
+  if (!name) return res.sendStatus(404);
+  const full = path.join(getDataDir(), 'uploads', 'vorvertrag', name);
+  const ext = path.extname(full).toLowerCase();
+  const mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
+  return res.sendFile(path.resolve(full), {
+    headers: {
+      'Content-Type': mime,
+      'Cache-Control': 'private, max-age=86400',
+      'Cross-Origin-Resource-Policy': 'cross-origin'
+    }
+  }, (err) => {
+    if (!err || res.headersSent) return;
+    res.sendStatus(err.status || err.statusCode || 404);
+  });
 }
 
 function unlinkTicketFoto(src) {
@@ -668,7 +698,7 @@ export async function addVorvertragPhoto(req, res) {
   const now = new Date().toISOString();
   const photo = {
     id: newId('foto'),
-    src: `${TICKET_FOTO_PREFIX}${req.file.filename}`,
+    src: publicTicketFotoSrc(req.file.filename),
     name: `Foto ${now.slice(0, 16).replace('T', ' ')}`,
     at: now,
     uploadedBy: editor.name || ''

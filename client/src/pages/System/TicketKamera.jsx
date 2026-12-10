@@ -6,6 +6,21 @@ function stopStream(stream) {
   stream?.getTracks?.().forEach((track) => track.stop());
 }
 
+function ticketPhotoSrc(src) {
+  const value = String(src || '');
+  const prefix = '/uploads/vorvertrag/';
+  if (!value.startsWith(prefix)) return value;
+  const name = value.slice(prefix.length).split('/').pop();
+  if (!name || name.includes('..')) return value;
+  return `/api/vorvertrag/files/${name}`;
+}
+
+function isPhotoFile(file) {
+  const type = String(file?.type || '').toLowerCase();
+  if (type === 'image/jpeg' || type === 'image/jpg' || type === 'image/png' || type === 'image/webp') return true;
+  return /\.(jpe?g|png|webp)$/i.test(String(file?.name || ''));
+}
+
 export default function TicketKamera({
   ticketId,
   fotos = [],
@@ -71,7 +86,11 @@ export default function TicketKamera({
 
   const capture = async () => {
     const video = videoRef.current;
-    if (!video || busy || !video.videoWidth) return;
+    if (!video || busy) return;
+    if (!video.videoWidth) {
+      setError('Kamera ist noch nicht bereit.');
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -106,9 +125,7 @@ export default function TicketKamera({
   };
 
   const addFiles = async (fileList) => {
-    const files = Array.from(fileList || []).filter((file) => (
-      ['image/jpeg', 'image/png', 'image/webp'].includes(String(file?.type || '').toLowerCase())
-    ));
+    const files = Array.from(fileList || []).filter(isPhotoFile);
     if (!files.length) {
       setError('Nur JPG, PNG oder WebP.');
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -149,7 +166,7 @@ export default function TicketKamera({
     if (!ticketId) {
       if (String(photo.src || '').startsWith('blob:')) URL.revokeObjectURL(photo.src);
       onDraftPhotosChange?.(drafts.filter((item) => item.id !== photo.id));
-      if (preview === photo.src) setPreview('');
+      if (preview === ticketPhotoSrc(photo.src)) setPreview('');
       return;
     }
     setBusy(true);
@@ -157,7 +174,7 @@ export default function TicketKamera({
     try {
       const res = await deleteVorvertragPhotoApi(ticketId, photo.id);
       onFotosChange?.(res?.fotos || []);
-      if (preview === photo.src) setPreview('');
+      if (preview === ticketPhotoSrc(photo.src)) setPreview('');
     } catch (err) {
       setError(err?.response?.data?.message || err?.message || 'Foto konnte nicht gelöscht werden.');
     } finally {
@@ -185,8 +202,8 @@ export default function TicketKamera({
           <ul className="ticket-kamera__shots">
             {items.map((photo) => (
               <li key={photo.id}>
-                <button type="button" onClick={() => setPreview(photo.src)} title={photo.name}>
-                  <img src={photo.src} alt={photo.name || 'Foto'} />
+                <button type="button" onClick={() => setPreview(ticketPhotoSrc(photo.src))} title={photo.name}>
+                  <img src={ticketPhotoSrc(photo.src)} alt={photo.name || 'Foto'} />
                 </button>
                 <button
                   type="button"
@@ -257,8 +274,8 @@ export default function TicketKamera({
             <ul className="ticket-kamera__shots ticket-kamera__shots--inline">
               {items.map((photo) => (
                 <li key={photo.id}>
-                  <button type="button" onClick={() => setPreview(photo.src)} title={photo.name}>
-                    <img src={photo.src} alt={photo.name || 'Foto'} />
+                  <button type="button" onClick={() => setPreview(ticketPhotoSrc(photo.src))} title={photo.name}>
+                    <img src={ticketPhotoSrc(photo.src)} alt={photo.name || 'Foto'} />
                   </button>
                 </li>
               ))}

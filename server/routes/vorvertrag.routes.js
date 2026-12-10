@@ -9,6 +9,7 @@ import {
   addVorvertragPhoto,
   deleteVorvertragPhoto,
   deleteVorvertrag,
+  serveVorvertragPhoto,
   getInboxAnweisung,
   saveInboxAnweisung,
   markInboxAnweisungRead,
@@ -18,6 +19,7 @@ import { vorvertragPhotoUpload } from '../middleware/vorvertragPhotoUpload.js';
 
 const router = express.Router();
 
+router.get('/files/:name', serveVorvertragPhoto);
 router.use(authenticateToken);
 
 router.get('/', listVorvertraege);

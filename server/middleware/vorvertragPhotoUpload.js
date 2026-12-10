@@ -8,8 +8,9 @@ export const VORVERTRAG_PHOTO_DIR = () => path.join(getDataDir(), 'uploads', 'vo
 
 function photoExt(file) {
   const mime = String(file?.mimetype || '').toLowerCase();
-  if (mime === 'image/png') return '.png';
-  if (mime === 'image/webp') return '.webp';
+  const name = String(file?.originalname || '').toLowerCase();
+  if (mime === 'image/png' || name.endsWith('.png')) return '.png';
+  if (mime === 'image/webp' || name.endsWith('.webp')) return '.webp';
   return '.jpg';
 }
 
@@ -27,7 +28,10 @@ export const vorvertragPhotoUpload = multer({
   limits: { fileSize: VORVERTRAG_PHOTO_MAX_BYTES, files: 1 },
   fileFilter: (req, file, cb) => {
     const mime = String(file?.mimetype || '').toLowerCase();
-    if (mime === 'image/jpeg' || mime === 'image/png' || mime === 'image/webp') cb(null, true);
+    const name = String(file?.originalname || '').toLowerCase();
+    const mimeOk = mime === 'image/jpeg' || mime === 'image/jpg' || mime === 'image/png' || mime === 'image/webp';
+    const extOk = /\.(jpe?g|png|webp)$/.test(name) && (mimeOk || !mime || mime === 'application/octet-stream');
+    if (mimeOk || extOk) cb(null, true);
     else cb(new Error('Nur Bilder sind erlaubt.'));
   }
 });
