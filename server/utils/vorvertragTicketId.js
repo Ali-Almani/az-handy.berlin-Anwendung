@@ -1,5 +1,6 @@
+const TICKET_ID_CANON_RE = /^(MNP|VV)-(\d{6})-(\d{3,})$/i;
+const TICKET_ID_PLAIN_RE = /^(MNP|VV)(\d{6})(\d{3,})$/i;
 const TICKET_ID_OLD_RE = /^(MNP|VV)-(\d{8})-(\d{3,})$/i;
-const TICKET_ID_NEW_RE = /^(MNP|VV)(\d{6})(\d{3,})$/i;
 
 function pad2(n) {
   return String(n).padStart(2, '0');
@@ -38,7 +39,7 @@ export function ticketIdDateKey(datum, fallbackDate = new Date()) {
 
 export function parseTicketId(id) {
   const s = String(id ?? '').trim();
-  let m = s.match(TICKET_ID_NEW_RE);
+  let m = s.match(TICKET_ID_CANON_RE) || s.match(TICKET_ID_PLAIN_RE);
   if (m) {
     return {
       prefix: m[1].toUpperCase(),
@@ -59,7 +60,7 @@ export function parseTicketId(id) {
 
 export function formatTicketId(prefix, dateKey, seq) {
   const dk = compressDateKey(dateKey);
-  return `${String(prefix).toUpperCase()}${dk}${pad3(seq)}`;
+  return `${String(prefix).toUpperCase()}-${dk}-${pad3(seq)}`;
 }
 
 export function normalizeTicketId(id) {
@@ -69,7 +70,7 @@ export function normalizeTicketId(id) {
 }
 
 export function isCanonicalTicketId(id, prefix) {
-  const m = String(id ?? '').trim().match(TICKET_ID_NEW_RE);
+  const m = String(id ?? '').trim().match(TICKET_ID_CANON_RE);
   if (!m) return false;
   return m[1].toUpperCase() === String(prefix).toUpperCase();
 }
