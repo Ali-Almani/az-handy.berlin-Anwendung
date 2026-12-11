@@ -625,7 +625,7 @@ const System = () => {
     let on = true;
     const applyRemote = (remote) => {
       if (!on) return;
-      setLeadTickets((prev) => mergeWhatsAppTickets(prev, remote));
+      setLeadTickets((prev) => mergeWhatsAppTickets(prev, remote, { fullList: true }));
     };
     const load = async () => {
       try {

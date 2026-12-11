@@ -197,14 +197,16 @@ function withMessageTranslations(prevMessages, nextMessages) {
   });
 }
 
-export function mergeWhatsAppTickets(local, remote) {
+export function mergeWhatsAppTickets(local, remote, { fullList = false } = {}) {
   const list = Array.isArray(local) ? local : [];
   const cloud = Array.isArray(remote) ? remote : [];
   const cloudIds = new Set(cloud.map((raw) => String(raw?.id || '')).filter(Boolean));
   const others = list.filter((t) => (
     !cloudIds.has(t.id)
-    && normalizeSocialChannel(t.channel) !== 'whatsapp'
-    && !isLiveWhatsAppTicket(t)
+    && (
+      !fullList
+      || (normalizeSocialChannel(t.channel) !== 'whatsapp' && !isLiveWhatsAppTicket(t))
+    )
   ));
   const prevById = new Map(list.filter((t) => isLiveWhatsAppTicket(t) || cloudIds.has(t.id)).map((t) => [t.id, t]));
   return [...others, ...cloud.map((raw) => {
