@@ -24,6 +24,8 @@ import {
   filledMarketingNotiz,
   QUESTION_FIELD_TYPES,
   questionDropdownOptions,
+  LEAD_O2_OPTIONS,
+  LEAD_ANGEBOT_OPTIONS,
   filterAngebotMentions,
   mentionAt,
   questionChatLocale,
@@ -589,10 +591,12 @@ const CallcenterNachrichten = ({
   ));
   const setReadTab = (tab) => {
     setReadTabState(tab);
+    if (tab === KUNDENRUECKMELDUNG_TAB) setChannel('whatsapp');
     if (tab === 'ungelesen' || tab === 'gelesen' || tab === KUNDENRUECKMELDUNG_TAB) {
       onInboxTabChange?.(tab);
     }
   };
+  const [rueckFilter, setRueckFilter] = useState({ o2Kunde: '', stadt: '', angebot: '' });
   const [inboxNotiz, setInboxNotiz] = useState(() => loadInboxNotiz());
   const [inboxAnweisung, setInboxAnweisung] = useState('');
   const [anweisungUnread, setAnweisungUnread] = useState(false);
@@ -660,19 +664,28 @@ const CallcenterNachrichten = ({
         if (isManualLeadTicket(t)) return false;
         if (isLeadArchived(t)) return false;
         if (readTab === 'notiz' || readTab === 'anweisung') return false;
+        if (readTab === KUNDENRUECKMELDUNG_TAB) {
+          if (!(isKeinVerkaufTicket(t, nowTick) || t.id === activeId)) return false;
+          const whatsapp = normalizeSocialChannel(t.channel) === 'whatsapp' || isLiveWhatsAppTicket(t);
+          if (!whatsapp && t.id !== activeId) return false;
+          if (q && !ticketMatchesInboxSearch(t, q) && t.id !== activeId) return false;
+          if (t.id !== activeId) {
+            if (rueckFilter.o2Kunde && String(t.o2Kunde || '').trim() !== rueckFilter.o2Kunde) return false;
+            if (rueckFilter.stadt && String(t.stadt || '').trim() !== rueckFilter.stadt) return false;
+            if (rueckFilter.angebot && String(t.angebot || '').trim() !== rueckFilter.angebot) return false;
+          }
+          return true;
+        }
         if (q) return ticketMatchesInboxSearch(t, q);
         if (!ticketMatchesChannel(t, channel, nowTick)) return false;
         if (readTab === 'ungelesen') return Boolean(t.unread) || t.id === activeId;
-        if (readTab === KUNDENRUECKMELDUNG_TAB) {
-          return isKeinVerkaufTicket(t, nowTick) || t.id === activeId;
-        }
         if (readTab === 'gelesen') {
           return (!t.unread && !isKeinVerkaufTicket(t, nowTick)) || t.id === activeId;
         }
         return !t.unread;
       })
       .sort((a, b) => String(lastMessageAt(b)).localeCompare(String(lastMessageAt(a))));
-  }, [list, channel, readTab, search, activeId, nowTick]);
+  }, [list, channel, readTab, search, activeId, nowTick, rueckFilter]);
 
   const active = list.find((t) => t.id === activeId) || null;
   const agentTyping = Boolean(activeId && ticketTyping(activeId, 'agent'));
@@ -966,6 +979,30 @@ const CallcenterNachrichten = ({
     });
     return { ungelesen, gelesen, kundenrueckmeldung };
   }, [list, nowTick]);
+
+  const rueckO2Options = useMemo(
+    () => questionDropdownOptions('o2Kunde', questionConfig) || [...LEAD_O2_OPTIONS],
+    [questionConfig]
+  );
+  const rueckAngebotOptions = useMemo(
+    () => questionDropdownOptions('angebot', questionConfig) || [...LEAD_ANGEBOT_OPTIONS],
+    [questionConfig]
+  );
+  const rueckStadtOptions = useMemo(() => {
+    const fromConfig = questionDropdownOptions('stadt', questionConfig) || [];
+    const names = new Set(fromConfig.map((item) => String(item || '').trim()).filter(Boolean));
+    list.forEach((t) => {
+      if (!isKeinVerkaufTicket(t, nowTick)) return;
+      const stadt = String(t.stadt || '').trim();
+      if (stadt) names.add(stadt);
+    });
+    return [...names].sort((a, b) => a.localeCompare(b, 'de'));
+  }, [questionConfig, list, nowTick]);
+  const rueckFilterActive = Boolean(rueckFilter.o2Kunde || rueckFilter.stadt || rueckFilter.angebot);
+  const rueckWhatsappCount = useMemo(() => list.filter((t) => (
+    isKeinVerkaufTicket(t, nowTick)
+    && (normalizeSocialChannel(t.channel) === 'whatsapp' || isLiveWhatsAppTicket(t))
+  )).length, [list, nowTick]);
 
   const patchTicket = (id, updater) => {
     onTicketsChange?.((prev) => prev.map((t) => {
@@ -2002,7 +2039,10 @@ const CallcenterNachrichten = ({
                   </button>
                 ) : null}
                 <div className="sz-channel-row" role="tablist" aria-label="Kanäle und Filialen">
-                  {SOCIAL_CHANNELS.map((c) => (
+                  {(readTab === KUNDENRUECKMELDUNG_TAB
+                    ? SOCIAL_CHANNELS.filter((c) => c.id === 'whatsapp')
+                    : SOCIAL_CHANNELS
+                  ).map((c) => (
                     <button
                       key={c.id}
                       type="button"
@@ -2014,13 +2054,66 @@ const CallcenterNachrichten = ({
                       onClick={() => setChannel(c.id)}
                     >
                       <ChannelIcon channel={c.id} />
-                      {chipCountByChannel[c.id] > 0 ? (
-                        <span className={`sz-chip-count${showingGelesenChips ? ' sz-chip-count--read' : ''}`}>
-                          {chipCountByChannel[c.id]}
-                        </span>
-                      ) : null}
+                      {(() => {
+                        const count = readTab === KUNDENRUECKMELDUNG_TAB && c.id === 'whatsapp'
+                          ? rueckWhatsappCount
+                          : (chipCountByChannel[c.id] || 0);
+                        if (!count) return null;
+                        return (
+                          <span className={`sz-chip-count${showingGelesenChips ? ' sz-chip-count--read' : ''}`}>
+                            {count}
+                          </span>
+                        );
+                      })()}
                     </button>
                   ))}
+                  {readTab === KUNDENRUECKMELDUNG_TAB ? (
+                    <div className="sz-rueck-filters">
+                      <label className="sz-rueck-filter">
+                        <span className="visually-hidden">O2 Kunde</span>
+                        <select
+                          className="form-input sz-rueck-filter__select"
+                          value={rueckFilter.o2Kunde}
+                          aria-label="O2 Kunde"
+                          onChange={(ev) => setRueckFilter((prev) => ({ ...prev, o2Kunde: ev.target.value }))}
+                        >
+                          <option value="">O2 Kunde</option>
+                          {rueckO2Options.map((option) => (
+                            <option key={option} value={option}>{option}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="sz-rueck-filter">
+                        <span className="visually-hidden">Stadt</span>
+                        <select
+                          className="form-input sz-rueck-filter__select"
+                          value={rueckFilter.stadt}
+                          aria-label="Stadt"
+                          onChange={(ev) => setRueckFilter((prev) => ({ ...prev, stadt: ev.target.value }))}
+                        >
+                          <option value="">Stadt</option>
+                          {rueckStadtOptions.map((option) => (
+                            <option key={option} value={option}>{option}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="sz-rueck-filter">
+                        <span className="visually-hidden">Angebote</span>
+                        <select
+                          className="form-input sz-rueck-filter__select"
+                          value={rueckFilter.angebot}
+                          aria-label="Angebote"
+                          onChange={(ev) => setRueckFilter((prev) => ({ ...prev, angebot: ev.target.value }))}
+                        >
+                          <option value="">Angebote</option>
+                          {rueckAngebotOptions.map((option) => (
+                            <option key={option} value={option}>{option}</option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                  ) : (
+                  <>
                   <span className="sz-channel-row-sep" aria-hidden="true" />
                   <div className="sz-filiale-chips">
                     {NACHRICHTEN_FILIALE_GROUPS.map((group) => {
@@ -2086,6 +2179,8 @@ const CallcenterNachrichten = ({
                       })}
                     </select>
                   </label>
+                  </>
+                  )}
                 </div>
                 <label className="visually-hidden" htmlFor="sz-search">Posteingang suchen</label>
                 <input
@@ -2159,7 +2254,9 @@ const CallcenterNachrichten = ({
                   : readTab === 'ungelesen'
                     ? 'Keine ungelesenen Nachrichten.'
                     : readTab === KUNDENRUECKMELDUNG_TAB
-                      ? 'Keine gelesenen Nachrichten älter als 24 Stunden.'
+                      ? (rueckFilterActive
+                        ? 'Keine Treffer für diese Filter.'
+                        : 'Keine gelesenen Nachrichten älter als 24 Stunden.')
                       : 'Keine gelesenen Nachrichten.'}
               </li>
             ) : (

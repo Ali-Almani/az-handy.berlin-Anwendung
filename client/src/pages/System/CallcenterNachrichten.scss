@@ -191,6 +191,26 @@
   display: contents;
 }
 
+.sz-rueck-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.sz-rueck-filter {
+  margin: 0;
+}
+
+.sz-rueck-filter__select {
+  width: auto;
+  min-width: 7.2rem;
+  max-width: 11rem;
+  min-height: 2.05rem;
+  padding: 0.28rem 1.4rem 0.28rem 0.5rem;
+  font-size: 0.82rem;
+}
+
 .sz-filiale-select-wrap {
   display: none;
 }
