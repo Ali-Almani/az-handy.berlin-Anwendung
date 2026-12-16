@@ -11,6 +11,7 @@ import {
   appendLeadEditLog,
   leadFieldChange,
   lastMessageAt,
+  berlinCalendarDate,
   loadInboxNotiz,
   customQuestions,
   loadQuestionConfig,
@@ -443,9 +444,51 @@ function formatChatTime(iso) {
 }
 
 const RUECK_STADT_OPTIONS = ['Berlin', 'außerhalb Berlin'];
+const RUECK_DATUM_OPTIONS = [
+  { id: 'heute', label: 'Heute', test: (days) => days === 0 },
+  { id: '1-3', label: '1–3 Tage', test: (days) => days >= 1 && days <= 3 },
+  { id: '4-7', label: '4–7 Tage', test: (days) => days >= 4 && days <= 7 },
+  { id: '8-14', label: '8–14 Tage', test: (days) => days >= 8 && days <= 14 },
+  { id: '15+', label: '15+ Tage', test: (days) => days >= 15 }
+];
 
 function rueckStadtBucket(stadt) {
   return String(stadt || '').trim().toLowerCase() === 'berlin' ? 'Berlin' : 'außerhalb Berlin';
+}
+
+function rueckReferenceAt(ticket) {
+  const messages = Array.isArray(ticket?.messages) ? ticket.messages : [];
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const message = messages[i];
+    if (message?.from === 'agent' || message?.from === 'customer') return message.at || '';
+  }
+  return lastMessageAt(ticket);
+}
+
+function berlinDayIndex(date) {
+  const [year, month, day] = berlinCalendarDate(date).split('-').map(Number);
+  if (!year || !month || !day) return null;
+  return Math.floor(Date.UTC(year, month - 1, day) / 86400000);
+}
+
+function rueckDatumBucket(ticket, now) {
+  const at = Date.parse(rueckReferenceAt(ticket) || '');
+  if (!Number.isFinite(at)) return '';
+  const days = berlinDayIndex(now) - berlinDayIndex(new Date(at));
+  if (!Number.isFinite(days) || days < 0) return '';
+  return RUECK_DATUM_OPTIONS.find((option) => option.test(days))?.id || '';
+}
+
+function rueckMatchesFilter(ticket, filter, skip, now) {
+  if (skip !== 'o2Kunde' && filter.o2Kunde && String(ticket.o2Kunde || '').trim() !== filter.o2Kunde) return false;
+  if (skip !== 'stadt' && filter.stadt && rueckStadtBucket(ticket.stadt) !== filter.stadt) return false;
+  if (skip !== 'angebot' && filter.angebot && String(ticket.angebot || '').trim() !== filter.angebot) return false;
+  if (skip !== 'datum' && filter.datum && rueckDatumBucket(ticket, now) !== filter.datum) return false;
+  return true;
+}
+
+function withRueckCount(label, count) {
+  return `${label} (${count})`;
 }
 
 function ticketMatchesChannel(ticket, channel, now) {
@@ -602,7 +645,7 @@ const CallcenterNachrichten = ({
       onInboxTabChange?.(tab);
     }
   };
-  const [rueckFilter, setRueckFilter] = useState({ o2Kunde: '', stadt: '', angebot: '' });
+  const [rueckFilter, setRueckFilter] = useState({ o2Kunde: '', stadt: '', angebot: '', datum: '' });
   const [inboxNotiz, setInboxNotiz] = useState(() => loadInboxNotiz());
   const [inboxAnweisung, setInboxAnweisung] = useState('');
   const [anweisungUnread, setAnweisungUnread] = useState(false);
@@ -675,11 +718,7 @@ const CallcenterNachrichten = ({
           const whatsapp = normalizeSocialChannel(t.channel) === 'whatsapp' || isLiveWhatsAppTicket(t);
           if (!whatsapp && t.id !== activeId) return false;
           if (q && !ticketMatchesInboxSearch(t, q) && t.id !== activeId) return false;
-          if (t.id !== activeId) {
-            if (rueckFilter.o2Kunde && String(t.o2Kunde || '').trim() !== rueckFilter.o2Kunde) return false;
-            if (rueckFilter.stadt && rueckStadtBucket(t.stadt) !== rueckFilter.stadt) return false;
-            if (rueckFilter.angebot && String(t.angebot || '').trim() !== rueckFilter.angebot) return false;
-          }
+          if (t.id !== activeId && !rueckMatchesFilter(t, rueckFilter, '', new Date(nowTick))) return false;
           return true;
         }
         if (q) return ticketMatchesInboxSearch(t, q);
@@ -994,7 +1033,32 @@ const CallcenterNachrichten = ({
     () => questionDropdownOptions('angebot', questionConfig) || [...LEAD_ANGEBOT_OPTIONS],
     [questionConfig]
   );
-  const rueckFilterActive = Boolean(rueckFilter.o2Kunde || rueckFilter.stadt || rueckFilter.angebot);
+  const rueckFilterActive = Boolean(
+    rueckFilter.o2Kunde || rueckFilter.stadt || rueckFilter.angebot || rueckFilter.datum
+  );
+  const rueckFacetCounts = useMemo(() => {
+    const now = new Date(nowTick);
+    const pool = list.filter((t) => (
+      isKeinVerkaufTicket(t, nowTick)
+      && (normalizeSocialChannel(t.channel) === 'whatsapp' || isLiveWhatsAppTicket(t))
+    ));
+    const countOf = (skip, keyOf) => {
+      const map = new Map();
+      pool.forEach((t) => {
+        if (!rueckMatchesFilter(t, rueckFilter, skip, now)) return;
+        const key = keyOf(t);
+        if (!key) return;
+        map.set(key, (map.get(key) || 0) + 1);
+      });
+      return map;
+    };
+    return {
+      o2Kunde: countOf('o2Kunde', (t) => String(t.o2Kunde || '').trim()),
+      stadt: countOf('stadt', (t) => rueckStadtBucket(t.stadt)),
+      angebot: countOf('angebot', (t) => String(t.angebot || '').trim()),
+      datum: countOf('datum', (t) => rueckDatumBucket(t, now))
+    };
+  }, [list, nowTick, rueckFilter]);
   const rueckWhatsappCount = useMemo(() => list.filter((t) => (
     isKeinVerkaufTicket(t, nowTick)
     && (normalizeSocialChannel(t.channel) === 'whatsapp' || isLiveWhatsAppTicket(t))
@@ -2075,7 +2139,9 @@ const CallcenterNachrichten = ({
                         >
                           <option value="">O2 Kunde</option>
                           {rueckO2Options.map((option) => (
-                            <option key={option} value={option}>{option}</option>
+                            <option key={option} value={option}>
+                              {withRueckCount(option, rueckFacetCounts.o2Kunde.get(option) || 0)}
+                            </option>
                           ))}
                         </select>
                       </label>
@@ -2089,7 +2155,9 @@ const CallcenterNachrichten = ({
                         >
                           <option value="">Stadt</option>
                           {RUECK_STADT_OPTIONS.map((option) => (
-                            <option key={option} value={option}>{option}</option>
+                            <option key={option} value={option}>
+                              {withRueckCount(option, rueckFacetCounts.stadt.get(option) || 0)}
+                            </option>
                           ))}
                         </select>
                       </label>
@@ -2103,7 +2171,25 @@ const CallcenterNachrichten = ({
                         >
                           <option value="">Angebote</option>
                           {rueckAngebotOptions.map((option) => (
-                            <option key={option} value={option}>{option}</option>
+                            <option key={option} value={option}>
+                              {withRueckCount(option, rueckFacetCounts.angebot.get(option) || 0)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="sz-rueck-filter">
+                        <span className="visually-hidden">Datum</span>
+                        <select
+                          className="form-input sz-rueck-filter__select"
+                          value={rueckFilter.datum}
+                          aria-label="Datum"
+                          onChange={(ev) => setRueckFilter((prev) => ({ ...prev, datum: ev.target.value }))}
+                        >
+                          <option value="">Datum</option>
+                          {RUECK_DATUM_OPTIONS.map((option) => (
+                            <option key={option.id} value={option.id}>
+                              {withRueckCount(option.label, rueckFacetCounts.datum.get(option.id) || 0)}
+                            </option>
                           ))}
                         </select>
                       </label>
