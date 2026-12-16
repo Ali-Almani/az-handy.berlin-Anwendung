@@ -3,7 +3,7 @@ import { readJsonStore, updateJsonStore } from './jsonClusterStore.js';
 export const TICKET_QUESTION_CONFIG_FILE = 'ticket-question-config.json';
 
 const LOCALES = ['de', 'ar', 'en'];
-const FIELD_TYPES = new Set(['text', 'dropdown', 'date', 'time', 'tel']);
+const FIELD_TYPES = new Set(['text', 'textformat', 'dropdown', 'date', 'time', 'tel']);
 const VORLAGE_FIELDS = [
   'priority',
   'sprache',

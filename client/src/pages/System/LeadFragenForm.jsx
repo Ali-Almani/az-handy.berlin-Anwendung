@@ -307,7 +307,8 @@ function questionMeta(field, config) {
   return {
     label: ticketFormCustomLabel(config, field) || 'Neue Frage?',
     hasText: true,
-    type: typeLabel
+    type: typeLabel,
+    typeId: added.type
   };
 }
 
@@ -400,11 +401,22 @@ function TemplateEditor({ config, locale, onUpdate, onDelete, onMove, onAdd }) {
             {meta.hasText ? (
               <label className="sz-template-options-label">
                 Fragentext
-                <input
-                  className="form-input"
-                  value={text}
-                  onChange={(ev) => save({ text: ev.target.value })}
-                />
+                {meta.typeId === 'textformat' ? (
+                  <textarea
+                    className="form-input sz-template-format"
+                    rows={Math.min(14, Math.max(6, String(text || '').split('\n').length))}
+                    value={text}
+                    dir="auto"
+                    aria-label="Fragentext"
+                    onChange={(ev) => save({ text: ev.target.value })}
+                  />
+                ) : (
+                  <input
+                    className="form-input"
+                    value={text}
+                    onChange={(ev) => save({ text: ev.target.value })}
+                  />
+                )}
               </label>
             ) : null}
           </div>
@@ -753,6 +765,21 @@ export default function LeadFragenForm({
               <option key={opt} value={opt}>{opt}</option>
             ))}
           </select>
+        </QuestionField>
+      );
+    }
+    if (type === 'textformat') {
+      return (
+        <QuestionField key={field} id={inputId} label={label}>
+          <textarea
+            id={inputId}
+            className="form-input sz-qfield__format"
+            rows={Math.min(12, Math.max(4, String(answers?.[field] || '').split('\n').length))}
+            value={answers?.[field] || ''}
+            dir="auto"
+            aria-label={label}
+            onChange={(ev) => patch(field, ev.target.value)}
+          />
         </QuestionField>
       );
     }

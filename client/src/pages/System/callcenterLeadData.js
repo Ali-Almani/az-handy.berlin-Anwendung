@@ -389,6 +389,7 @@ const DROPDOWN_DEFAULTS = {
 
 export const QUESTION_FIELD_TYPES = [
   { id: 'text', label: 'Text' },
+  { id: 'textformat', label: 'Textformat' },
   { id: 'dropdown', label: 'Dropdown' },
   { id: 'date', label: 'Datum' },
   { id: 'time', label: 'Uhrzeit' },
@@ -800,6 +801,7 @@ export function localizedTemplateQuestions(locale, config) {
             || NEW_QUESTION_PLACEHOLDER[loc]
             || NEW_QUESTION_PLACEHOLDER.de,
           text: questionLocaleValue(config?.texts, item.id, loc),
+          type: item.type || 'text',
           audience: isAlissarOnlyQuestion(item) ? 'alissar' : 'all'
         }))
     )

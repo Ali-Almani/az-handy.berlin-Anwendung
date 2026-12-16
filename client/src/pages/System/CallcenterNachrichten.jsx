@@ -2737,15 +2737,30 @@ const CallcenterNachrichten = ({
                           </div>
                           <label className="sz-template-options-label">
                             Fragentext
-                            <input
-                              className="form-input"
-                              value={q.text}
-                              onChange={(ev) => updateQuestion(q.field, {
-                                label: q.label,
-                                text: ev.target.value,
-                                options: options || undefined
-                              })}
-                            />
+                            {q.type === 'textformat' ? (
+                              <textarea
+                                className="form-input sz-template-format"
+                                rows={Math.min(14, Math.max(6, String(q.text || '').split('\n').length))}
+                                value={q.text}
+                                dir="auto"
+                                aria-label="Fragentext"
+                                onChange={(ev) => updateQuestion(q.field, {
+                                  label: q.label,
+                                  text: ev.target.value,
+                                  options: options || undefined
+                                })}
+                              />
+                            ) : (
+                              <input
+                                className="form-input"
+                                value={q.text}
+                                onChange={(ev) => updateQuestion(q.field, {
+                                  label: q.label,
+                                  text: ev.target.value,
+                                  options: options || undefined
+                                })}
+                              />
+                            )}
                           </label>
                           {q.field === 'angebot' ? (
                             <label className="sz-template-options-label">
@@ -2810,6 +2825,13 @@ const CallcenterNachrichten = ({
                       onClick={() => {
                         setDraft(q.text);
                         noteAgentTyping();
+                        if (q.type !== 'textformat') return;
+                        window.requestAnimationFrame(() => {
+                          const el = composerRef.current;
+                          if (!el) return;
+                          el.style.height = 'auto';
+                          el.style.height = `${Math.min(Math.max(el.scrollHeight, 72), 320)}px`;
+                        });
                       }}
                     >
                       {q.label}

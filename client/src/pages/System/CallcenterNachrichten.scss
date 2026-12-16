@@ -1866,6 +1866,13 @@
   font-size: 0.82rem;
 }
 
+.sz-template-format {
+  min-height: 9rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  resize: vertical;
+}
+
 .sz-template-type {
   margin: 0;
   font-size: 0.72rem;

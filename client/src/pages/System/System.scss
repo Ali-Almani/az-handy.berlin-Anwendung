@@ -344,6 +344,13 @@
   color: $text-light;
 }
 
+.sz-qfield__format {
+  min-height: 7.5rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  resize: vertical;
+}
+
 .sz-qfield__range {
   display: flex;
   align-items: center;
