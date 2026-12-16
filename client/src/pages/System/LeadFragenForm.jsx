@@ -14,8 +14,10 @@ import {
   ticketFormFieldOrder,
   parseRueckrufzeit,
   formatRueckrufzeit,
-  isCustomTicketField
+  isCustomTicketField,
+  migrateLeadTicketStatus
 } from './callcenterLeadData';
+import { VORVERTRAG_TICKET_STATUS_OPTIONS } from './vorvertragTicketStatus';
 import TicketPriorityField from './TicketPriorityField';
 import TicketLanguageField from './TicketLanguageField';
 import StadtPicker from './StadtPicker';
@@ -450,6 +452,7 @@ export default function LeadFragenForm({
   onQuestionMove,
   onQuestionAdd,
   showMocKn = false,
+  showTicketStatus = false,
   requiredFields = []
 }) {
   const patch = (field, value) => onChange?.(field, value);
@@ -667,7 +670,44 @@ export default function LeadFragenForm({
         />
       </QuestionField>
     ),
-    marketingErstkontakt: (
+    marketingErstkontakt: showTicketStatus ? (
+      <div key="marketingErstkontakt" className="lead-fragen-pair">
+        <QuestionField
+          id={`${idPrefix}-marketing-erstkontakt`}
+          label={labelFor('marketingErstkontakt', 'Marketing-Kontaktzeitraum')}
+        >
+          <div className="sz-qfield__range">
+            <input
+              id={`${idPrefix}-marketing-erstkontakt`}
+              className="form-input"
+              value={answers?.marketingErstkontakt || ''}
+              aria-label={`${labelFor('marketingErstkontakt', 'Marketing-Kontaktzeitraum')} in Stunden`}
+              inputMode="decimal"
+              readOnly
+              disabled
+              aria-readonly="true"
+            />
+            <span>(Std)</span>
+          </div>
+        </QuestionField>
+        <QuestionField
+          id={`${idPrefix}-ticket-status`}
+          label="Status"
+        >
+          <select
+            id={`${idPrefix}-ticket-status`}
+            className="form-input"
+            value={migrateLeadTicketStatus(answers?.ticketStatus)}
+            aria-label="Status"
+            onChange={(ev) => patch('ticketStatus', ev.target.value)}
+          >
+            {VORVERTRAG_TICKET_STATUS_OPTIONS.map((option) => (
+              <option key={option} value={option}>{option}</option>
+            ))}
+          </select>
+        </QuestionField>
+      </div>
+    ) : (
       <QuestionField
         key="marketingErstkontakt"
         id={`${idPrefix}-marketing-erstkontakt`}

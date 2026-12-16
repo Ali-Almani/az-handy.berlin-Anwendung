@@ -1287,7 +1287,8 @@ export function collectLeadFieldChanges(original, working) {
     'customerName',
     'shop',
     'shopMitarbeiter',
-    'kontaktversuchCount'
+    'kontaktversuchCount',
+    'ticketStatus'
   ]);
   Object.keys(working || {}).forEach((key) => {
     if (isCustomTicketField(key)) keys.add(key);

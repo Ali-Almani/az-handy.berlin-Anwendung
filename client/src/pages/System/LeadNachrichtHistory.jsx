@@ -375,6 +375,7 @@ export default function LeadNachrichtHistory({
         questionConfig={questionConfig}
         idPrefix="offen-q"
         showMocKn
+        showTicketStatus
         requiredFields={requireCreateFields
           ? ['customerName', 'rufnummer', 'o2Kunde', 'angebot', 'stadt']
           : []}

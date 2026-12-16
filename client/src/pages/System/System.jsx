@@ -1074,6 +1074,16 @@ const System = () => {
     const original = leadTickets.find((t) => t.id === working.id) || working;
     const changes = collectLeadFieldChanges(original, working);
     let saved = { ...original, ...working };
+    const statusChanged = migrateLeadTicketStatus(original.ticketStatus)
+      !== migrateLeadTicketStatus(working.ticketStatus);
+    if (statusChanged) {
+      saved = {
+        ...saved,
+        ticketStatus: migrateLeadTicketStatus(working.ticketStatus),
+        statusGeaendertDatum: berlinCalendarDate(),
+        statusGeaendertZeit: berlinClockTime()
+      };
+    }
     if (changes.length) {
       const marketingChanged = sanitizeMitarbeiterName(original.mitarbeiterName)
         !== sanitizeMitarbeiterName(working.mitarbeiterName);
@@ -1094,6 +1104,7 @@ const System = () => {
       setError('Änderung konnte nicht gespeichert werden. Bitte erneut versuchen.');
       return;
     }
+    if (statusChanged && isLeadArchived(saved)) goToStatusTab('archiv');
     closeTicketEditor();
   };
 

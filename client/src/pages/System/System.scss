@@ -311,6 +311,20 @@
   gap: $spacing-sm $spacing-md;
 }
 
+.lead-fragen-pair {
+  grid-column: span 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: $spacing-sm $spacing-md;
+}
+
+@media (max-width: $breakpoint-md - 1px) {
+  .lead-fragen-pair {
+    grid-column: auto;
+    grid-template-columns: 1fr;
+  }
+}
+
 .lead-fragen-grid .form-group {
   margin-bottom: 0;
 }
