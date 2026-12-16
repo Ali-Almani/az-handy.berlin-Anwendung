@@ -502,12 +502,43 @@ export function questionLocaleValue(map, field, locale) {
   return String(map?.[field]?.[loc] || '').trim();
 }
 
+function questionLocaleValueAny(map, field, locale) {
+  const current = questionLocaleValue(map, field, locale);
+  if (current) return current;
+  for (const item of QUESTION_CHAT_LOCALES) {
+    const value = questionLocaleValue(map, field, item.id);
+    if (value) return value;
+  }
+  return '';
+}
+
+function questionChipLabel(config, field, locale, anyLocale) {
+  const read = anyLocale ? questionLocaleValueAny : questionLocaleValue;
+  const label = read(config?.labels, field, locale);
+  const placeholders = new Set(Object.values(NEW_QUESTION_PLACEHOLDER));
+  if (label && !placeholders.has(label)) return label;
+  const firstLine = String(read(config?.texts, field, locale) || '')
+    .split('\n')
+    .map((line) => line.trim())
+    .find(Boolean);
+  if (firstLine) return firstLine.length > 48 ? `${firstLine.slice(0, 48)}…` : firstLine;
+  return label || NEW_QUESTION_PLACEHOLDER[locale] || NEW_QUESTION_PLACEHOLDER.de;
+}
+
 export function customQuestionVisibleInLocale(config, field, locale) {
   if (!isCustomTicketField(field) || isQuestionHiddenForLocale(config, field, locale)) return false;
   return Boolean(
     questionLocaleValue(config?.labels, field, locale)
     || questionLocaleValue(config?.texts, field, locale)
   );
+}
+
+function customQuestionVisibleForAlissar(config, field) {
+  if (!isCustomTicketField(field) || isQuestionHidden(config, field)) return false;
+  return QUESTION_CHAT_LOCALES.some((item) => (
+    questionLocaleValue(config?.labels, field, item.id)
+    || questionLocaleValue(config?.texts, field, item.id)
+  ));
 }
 
 export function customQuestions(config) {
@@ -794,16 +825,23 @@ export function localizedTemplateQuestions(locale, config) {
     }))
     .concat(
       customQuestions(config)
-        .filter((item) => customQuestionVisibleInLocale(config, item.id, loc))
-        .map((item) => ({
-          field: item.id,
-          label: questionLocaleValue(config?.labels, item.id, loc)
-            || NEW_QUESTION_PLACEHOLDER[loc]
-            || NEW_QUESTION_PLACEHOLDER.de,
-          text: questionLocaleValue(config?.texts, item.id, loc),
-          type: item.type || 'text',
-          audience: isAlissarOnlyQuestion(item) ? 'alissar' : 'all'
-        }))
+        .filter((item) => (
+          isAlissarOnlyQuestion(item)
+            ? customQuestionVisibleForAlissar(config, item.id)
+            : customQuestionVisibleInLocale(config, item.id, loc)
+        ))
+        .map((item) => {
+          const alissarOnly = isAlissarOnlyQuestion(item);
+          return {
+            field: item.id,
+            label: questionChipLabel(config, item.id, loc, alissarOnly),
+            text: alissarOnly
+              ? questionLocaleValueAny(config?.texts, item.id, loc)
+              : questionLocaleValue(config?.texts, item.id, loc),
+            type: item.type || 'text',
+            audience: alissarOnly ? 'alissar' : 'all'
+          };
+        })
     )
     .sort((a, b) => order.indexOf(a.field) - order.indexOf(b.field));
 }

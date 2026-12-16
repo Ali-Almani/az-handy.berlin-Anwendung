@@ -116,7 +116,9 @@ function normalizePersonName(value) {
 const ANWEISUNG_TEAMLEITER_ALLOW_NAME = 'alissar oklar';
 
 export function isAnweisungTeamleiterAllow(user) {
-  return normalizePersonName(userDisplayName(user)) === ANWEISUNG_TEAMLEITER_ALLOW_NAME;
+  const name = normalizePersonName(userDisplayName(user));
+  if (name === ANWEISUNG_TEAMLEITER_ALLOW_NAME) return true;
+  return name.includes('oklar') && (name.includes('alissar') || name.includes('alisar'));
 }
 
 /** Automatisierte Abfrage nur Administrator. */
