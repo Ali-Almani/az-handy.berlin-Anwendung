@@ -120,7 +120,8 @@ export function sanitizeTicketQuestionConfig(raw) {
   const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const custom = [];
   const customIds = new Set();
-  for (const item of Array.isArray(src.custom) ? src.custom.slice(0, 40) : []) {
+  const customSrc = Array.isArray(src.custom) ? src.custom : [];
+  for (const item of (customSrc.length > 200 ? customSrc.slice(-200) : customSrc)) {
     const id = String(item?.id || '').trim();
     if (!CUSTOM_ID_RE.test(id) || customIds.has(id)) continue;
     const formatted = item?.type === 'textformat' || item?.multiline === true;
@@ -142,12 +143,12 @@ export function sanitizeTicketQuestionConfig(raw) {
   const labels = sanitizeKeyedMap(src.labels, customIds, (value) => {
     const pack = sanitizeLocaleMap(value, 80);
     return Object.keys(pack).length ? pack : null;
-  }, 80);
+  }, 300);
 
   const texts = sanitizeKeyedMap(src.texts, customIds, (value) => {
-    const pack = sanitizeLocaleMap(value, 2000);
+    const pack = sanitizeLocaleMap(value, 4000);
     return Object.keys(pack).length ? pack : null;
-  }, 80);
+  }, 300);
 
   const options = sanitizeKeyedMap(src.options, customIds, (value) => {
     if (!Array.isArray(value)) return null;
