@@ -1258,7 +1258,6 @@ const CallcenterNachrichten = ({
         setReadTab(inboxReadTabForTicket(source, nowTick));
       }
     }
-    onStatusApplied?.(id, 'offen');
   };
 
   const addQuestion = (type, locale = chatLocale, audience = 'all') => {
