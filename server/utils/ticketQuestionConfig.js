@@ -23,18 +23,6 @@ function clip(value, max) {
   return String(value || '').trim().slice(0, max);
 }
 
-function germanizeTicketFormLabel(value) {
-  const raw = String(value || '').trim().replace(/\?+$/, '').trim();
-  const compact = raw.replace(/\s+/g, ' ');
-  if (/^رقم\s*ال?هاتف/.test(compact)) return 'Telefonnummer des Kunden';
-  return raw;
-}
-
-function isGermanTicketFormLabel(value) {
-  const label = germanizeTicketFormLabel(value);
-  return Boolean(label) && !/[\u0600-\u06FF]/.test(label);
-}
-
 function emptyTicketQuestionConfig() {
   return { hidden: [], hiddenLocales: {}, labels: {}, texts: {}, options: {}, links: {}, order: [], custom: [] };
 }
@@ -135,25 +123,24 @@ export function sanitizeTicketQuestionConfig(raw) {
   for (const item of Array.isArray(src.custom) ? src.custom.slice(0, 40) : []) {
     const id = String(item?.id || '').trim();
     if (!CUSTOM_ID_RE.test(id) || customIds.has(id)) continue;
-    const type = FIELD_TYPES.has(item?.type) ? item.type : 'text';
+    const formatted = item?.type === 'textformat' || item?.multiline === true;
+    const type = formatted
+      ? 'text'
+      : (FIELD_TYPES.has(item?.type) ? item.type : 'text');
     customIds.add(id);
     const rawLabel = clip(item?.label, 80);
-    const deLabel = germanizeTicketFormLabel(rawLabel);
     const row = {
       id,
       type,
-      label: isGermanTicketFormLabel(deLabel) ? deLabel : ''
+      label: rawLabel
     };
+    if (formatted) row.multiline = true;
     if (item?.audience === 'alissar') row.audience = 'alissar';
     custom.push(row);
   }
 
   const labels = sanitizeKeyedMap(src.labels, customIds, (value) => {
     const pack = sanitizeLocaleMap(value, 80);
-    if (pack.de) {
-      pack.de = germanizeTicketFormLabel(pack.de) || pack.de;
-      if (!isGermanTicketFormLabel(pack.de)) delete pack.de;
-    }
     return Object.keys(pack).length ? pack : null;
   }, 80);
 
