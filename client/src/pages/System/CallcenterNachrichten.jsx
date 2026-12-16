@@ -442,6 +442,12 @@ function formatChatTime(iso) {
   });
 }
 
+const RUECK_STADT_OPTIONS = ['Berlin', 'außerhalb Berlin'];
+
+function rueckStadtBucket(stadt) {
+  return String(stadt || '').trim().toLowerCase() === 'berlin' ? 'Berlin' : 'außerhalb Berlin';
+}
+
 function ticketMatchesChannel(ticket, channel, now) {
   return ticketMatchesNachrichtenChannel(ticket, channel, now);
 }
@@ -671,7 +677,7 @@ const CallcenterNachrichten = ({
           if (q && !ticketMatchesInboxSearch(t, q) && t.id !== activeId) return false;
           if (t.id !== activeId) {
             if (rueckFilter.o2Kunde && String(t.o2Kunde || '').trim() !== rueckFilter.o2Kunde) return false;
-            if (rueckFilter.stadt && String(t.stadt || '').trim() !== rueckFilter.stadt) return false;
+            if (rueckFilter.stadt && rueckStadtBucket(t.stadt) !== rueckFilter.stadt) return false;
             if (rueckFilter.angebot && String(t.angebot || '').trim() !== rueckFilter.angebot) return false;
           }
           return true;
@@ -988,16 +994,6 @@ const CallcenterNachrichten = ({
     () => questionDropdownOptions('angebot', questionConfig) || [...LEAD_ANGEBOT_OPTIONS],
     [questionConfig]
   );
-  const rueckStadtOptions = useMemo(() => {
-    const fromConfig = questionDropdownOptions('stadt', questionConfig) || [];
-    const names = new Set(fromConfig.map((item) => String(item || '').trim()).filter(Boolean));
-    list.forEach((t) => {
-      if (!isKeinVerkaufTicket(t, nowTick)) return;
-      const stadt = String(t.stadt || '').trim();
-      if (stadt) names.add(stadt);
-    });
-    return [...names].sort((a, b) => a.localeCompare(b, 'de'));
-  }, [questionConfig, list, nowTick]);
   const rueckFilterActive = Boolean(rueckFilter.o2Kunde || rueckFilter.stadt || rueckFilter.angebot);
   const rueckWhatsappCount = useMemo(() => list.filter((t) => (
     isKeinVerkaufTicket(t, nowTick)
@@ -2092,7 +2088,7 @@ const CallcenterNachrichten = ({
                           onChange={(ev) => setRueckFilter((prev) => ({ ...prev, stadt: ev.target.value }))}
                         >
                           <option value="">Stadt</option>
-                          {rueckStadtOptions.map((option) => (
+                          {RUECK_STADT_OPTIONS.map((option) => (
                             <option key={option} value={option}>{option}</option>
                           ))}
                         </select>
