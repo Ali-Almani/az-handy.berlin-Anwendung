@@ -4,6 +4,7 @@ import {
   NACHRICHTEN_FILIALE_GROUPS,
   KEIN_VERKAUF_LABEL,
   KUNDENRUECKMELDUNG_TAB,
+  isAgedStaffReplyTicket,
   isKeinVerkaufTicket,
   inboxReadTabForTicket,
   QUESTION_CHAT_LOCALES,
@@ -731,7 +732,7 @@ const CallcenterNachrichten = ({
         if (!ticketMatchesChannel(t, channel, nowTick)) return false;
         if (readTab === 'ungelesen') return Boolean(t.unread) || t.id === activeId;
         if (readTab === 'gelesen') {
-          return (!t.unread && !isKeinVerkaufTicket(t, nowTick)) || t.id === activeId;
+          return (!t.unread && !isKeinVerkaufTicket(t, nowTick) && !isAgedStaffReplyTicket(t, nowTick)) || t.id === activeId;
         }
         return !t.unread;
       })
@@ -1041,7 +1042,7 @@ const CallcenterNachrichten = ({
     const gelesen = emptyChannelCounts();
     list.forEach((t) => {
       if (isManualLeadTicket(t) || isLeadArchived(t) || t.unread) return;
-      if (isKeinVerkaufTicket(t, nowTick)) return;
+      if (isKeinVerkaufTicket(t, nowTick) || isAgedStaffReplyTicket(t, nowTick)) return;
       addTicketToChannelCounts(gelesen, t);
     });
     return gelesen;
@@ -1071,7 +1072,7 @@ const CallcenterNachrichten = ({
       if (isManualLeadTicket(t) || isLeadArchived(t)) return;
       if (t.unread) ungelesen += 1;
       else if (isKeinVerkaufTicket(t, nowTick)) kundenrueckmeldung += 1;
-      else gelesen += 1;
+      else if (!isAgedStaffReplyTicket(t, nowTick)) gelesen += 1;
     });
     return { ungelesen, gelesen, kundenrueckmeldung };
   }, [list, nowTick]);

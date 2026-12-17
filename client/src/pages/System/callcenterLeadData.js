@@ -1530,8 +1530,19 @@ function lastThreadMessage(ticket) {
 
 export function isKeinVerkaufTicket(ticket, now = Date.now()) {
   if (!ticket || isManualLeadTicket(ticket) || isLeadArchived(ticket) || ticket.unread) return false;
+  if (shopAssignsTicket(ticket?.shop) || shopAssignsTicket(ticket?.filiale)) return false;
   const last = lastThreadMessage(ticket);
   const at = Date.parse(last?.at || lastMessageAt(ticket) || '');
+  if (!Number.isFinite(at)) return false;
+  return now - at >= KEIN_VERKAUF_AFTER_MS;
+}
+
+export function isAgedStaffReplyTicket(ticket, now = Date.now()) {
+  if (!ticket || isManualLeadTicket(ticket) || isLeadArchived(ticket) || ticket.unread) return false;
+  if (!shopAssignsTicket(ticket?.shop) && !shopAssignsTicket(ticket?.filiale)) return false;
+  const last = lastThreadMessage(ticket);
+  if (!last || last.from !== 'agent' || last.auto) return false;
+  const at = Date.parse(last.at || '');
   if (!Number.isFinite(at)) return false;
   return now - at >= KEIN_VERKAUF_AFTER_MS;
 }
@@ -2005,7 +2016,7 @@ export function countGelesenLeadTickets(tickets, now = Date.now()) {
   return (tickets || []).filter((t) => {
     if (t?.unread) return false;
     if (isManualLeadTicket(t) || isLeadArchived(t)) return false;
-    return !isKeinVerkaufTicket(t, now);
+    return !isKeinVerkaufTicket(t, now) && !isAgedStaffReplyTicket(t, now);
   }).length;
 }
 
