@@ -683,9 +683,11 @@ const CallcenterNachrichten = ({
   const [draftSelection, setDraftSelection] = useState(null);
   const [draftTranslateError, setDraftTranslateError] = useState('');
   const [typingTick, setTypingTick] = useState(0);
+  const [showOldestScroll, setShowOldestScroll] = useState(false);
   const agentTypingTimer = useRef(null);
   const customerTypingTimer = useRef(null);
   const readTabsRef = useRef(null);
+  const ticketListRef = useRef(null);
   const threadRef = useRef(null);
   const composerRef = useRef(null);
   const imageInputRef = useRef(null);
@@ -768,6 +770,51 @@ const CallcenterNachrichten = ({
       bar.scrollTo({ left: right - bar.clientWidth + 12, behavior: 'smooth' });
     }
   }, [readTab]);
+
+  const inboxListTab = readTab === 'ungelesen' || readTab === 'gelesen' || readTab === KUNDENRUECKMELDUNG_TAB;
+
+  useEffect(() => {
+    const list = ticketListRef.current;
+    if (!list || !inboxListTab) {
+      setShowOldestScroll(false);
+      return undefined;
+    }
+    const sync = () => {
+      const last = list.querySelector('.sz-ticket-item:last-child');
+      if (!last) {
+        setShowOldestScroll(false);
+        return;
+      }
+      const listRect = list.getBoundingClientRect();
+      const lastRect = last.getBoundingClientRect();
+      const hidden = lastRect.bottom > listRect.bottom + 8 || lastRect.bottom > window.innerHeight + 8;
+      setShowOldestScroll(hidden);
+    };
+    const frame = window.requestAnimationFrame(sync);
+    list.addEventListener('scroll', sync, { passive: true });
+    window.addEventListener('scroll', sync, { passive: true });
+    window.addEventListener('resize', sync);
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sync) : null;
+    observer?.observe(list);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      list.removeEventListener('scroll', sync);
+      window.removeEventListener('scroll', sync);
+      window.removeEventListener('resize', sync);
+      observer?.disconnect();
+    };
+  }, [inboxListTab, filtered.length, search, channel, readTab]);
+
+  const scrollToOldestTicket = () => {
+    const list = ticketListRef.current;
+    if (!list) return;
+    const last = list.querySelector('.sz-ticket-item:last-child');
+    if (list.scrollHeight - list.clientHeight > 8) {
+      list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
+      return;
+    }
+    last?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  };
 
   useEffect(() => {
     setDraftPrev('');
@@ -2333,7 +2380,8 @@ const CallcenterNachrichten = ({
               )}
             </div>
           ) : (
-          <ul className="sz-ticket-list">
+          <>
+          <ul className="sz-ticket-list" ref={ticketListRef}>
             {filtered.length === 0 ? (
               <li className="sz-empty">
                 {search.trim()
@@ -2385,6 +2433,20 @@ const CallcenterNachrichten = ({
               })
             )}
           </ul>
+          {showOldestScroll ? (
+            <button
+              type="button"
+              className="sz-scroll-oldest"
+              onClick={scrollToOldestTicket}
+              aria-label="Zur ältesten Nachricht"
+              title="Älteste Nachricht"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="currentColor" d="M7.4 8.6L12 13.2l4.6-4.6L18 10l-6 6-6-6z" />
+              </svg>
+            </button>
+          ) : null}
+          </>
           )}
         </aside>
 
