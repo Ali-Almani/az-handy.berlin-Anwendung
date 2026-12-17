@@ -1304,10 +1304,11 @@ const CallcenterNachrichten = ({
       });
     };
     patchTicket(id, assignShop);
+    if (readTab === KUNDENRUECKMELDUNG_TAB) return;
     const group = filialeGroupForShop(shop);
     if (group) {
       setChannel(filialeGroupChannelId(group));
-      if (readTab === 'ungelesen' || readTab === 'gelesen' || readTab === KUNDENRUECKMELDUNG_TAB) {
+      if (readTab === 'ungelesen' || readTab === 'gelesen') {
         setReadTab(inboxReadTabForTicket(source, nowTick));
       }
     }
