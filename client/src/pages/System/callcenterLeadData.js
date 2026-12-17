@@ -62,8 +62,21 @@ export const ORTEN_SHOP_OPTIONS = [
   'Hauptstraße 156'
 ];
 
+export const BERLIN_RUECKRUF_SHOP = 'Berlin-Rückruf';
+export const BERLIN_RUECKRUF_TAB = 'berlin-rueckruf';
+
+export function isBerlinRueckrufShop(shop) {
+  const s = String(shop ?? '').trim().toLowerCase().replace(/\s+/g, '');
+  return s === 'berlin-rückruf' || s === 'berlin-rueckruf';
+}
+
+export function isBerlinRueckrufTicket(ticket) {
+  return isBerlinRueckrufShop(ticket?.shop) || isBerlinRueckrufShop(ticket?.filiale);
+}
+
 export const NACHRICHTEN_FILIALE_GROUPS = [
   { id: 'callcenter', shop: 'Call Center', label: 'CC' },
+  { id: 'berlin-rueckruf', shop: BERLIN_RUECKRUF_SHOP, label: 'BR' },
   { id: 'sonnenallee16', shop: 'Sonnenallee 16', label: 'Son' },
   { id: 'km169', shop: 'Karl-Marx-Straße 169', label: 'K69' },
   { id: 'km127', shop: 'Karl-Marx-Straße 127', label: 'K27' },
@@ -886,6 +899,7 @@ export function isManualLeadTicket(ticket) {
 
 export function isLeadInNeu(entry) {
   if (isLeadArchived(entry)) return false;
+  if (isBerlinRueckrufTicket(entry)) return false;
   if (isManualLeadTicket(entry)) return true;
   return shopAssignsTicket(entry?.shop);
 }
@@ -1386,7 +1400,7 @@ export function shopOptionsForOrten() {
 }
 
 export function shopOptionsForNachrichten() {
-  return [CALLCENTER_SHOP, ...ORTEN_SHOP_OPTIONS, NACHRICHTEN_KEIN_VERKAUF];
+  return [CALLCENTER_SHOP, BERLIN_RUECKRUF_SHOP, ...ORTEN_SHOP_OPTIONS, NACHRICHTEN_KEIN_VERKAUF];
 }
 
 export function filledMarketingNotiz(ticket) {
@@ -1394,7 +1408,7 @@ export function filledMarketingNotiz(ticket) {
 }
 
 export function shopOptionsForTicketing() {
-  return [CALLCENTER_SHOP, ...ORTEN_SHOP_OPTIONS];
+  return [CALLCENTER_SHOP, BERLIN_RUECKRUF_SHOP, ...ORTEN_SHOP_OPTIONS];
 }
 
 export function shopFitsOrten(shop) {
@@ -1410,6 +1424,7 @@ export function normalizeNachrichtShop(shop) {
   const s = String(shop ?? '').trim();
   if (!s) return '';
   if (isCallcenterShop(s)) return CALLCENTER_SHOP;
+  if (isBerlinRueckrufShop(s)) return BERLIN_RUECKRUF_SHOP;
   if (ORTEN_SHOP_OPTIONS.includes(s)) return s;
   return '';
 }
@@ -1656,7 +1671,7 @@ export function sanitizeMitarbeiterName(value) {
   if (/^mitarbeiter(\s|$)/i.test(v)) return '';
   if (/^büro(\s|$)/i.test(v)) return '';
   if (ORTEN_SHOP_OPTIONS.includes(v)) return '';
-  if (isCallcenterShop(v)) return '';
+  if (isCallcenterShop(v) || isBerlinRueckrufShop(v)) return '';
   return v;
 }
 

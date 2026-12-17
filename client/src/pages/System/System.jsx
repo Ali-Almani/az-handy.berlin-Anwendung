@@ -63,8 +63,11 @@ import {
   countUnreadLeadTickets,
   countGelesenLeadTickets,
   countKundenrueckmeldungLeadTickets,
+  BERLIN_RUECKRUF_SHOP,
+  BERLIN_RUECKRUF_TAB,
   KEIN_VERKAUF_LABEL,
   KUNDENRUECKMELDUNG_TAB,
+  isBerlinRueckrufTicket,
   isLeadArchived,
   isLeadEntry,
   isLeadInNeu,
@@ -117,6 +120,7 @@ function TicketingPhoneTabs({
   kundenrueckmeldungCount = 0,
   offenCount = 0,
   archivCount = 0,
+  berlinCount = 0,
   canSeeOffen = false,
   canSeeArchiv = false
 }) {
@@ -155,6 +159,7 @@ function TicketingPhoneTabs({
         {kundenrueckmeldungCount > 0 ? <span className="system-phone-tab-count">{kundenrueckmeldungCount}</span> : null}
       </button>
       {canSeeOffen ? (
+        <>
         <button
           type="button"
           role="tab"
@@ -165,6 +170,17 @@ function TicketingPhoneTabs({
           Geöffnete Tickets
           {offenCount > 0 ? <span className="system-phone-tab-count">{offenCount}</span> : null}
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={active === BERLIN_RUECKRUF_TAB}
+          className={tabClass(BERLIN_RUECKRUF_TAB)}
+          onClick={() => onSelect(BERLIN_RUECKRUF_TAB)}
+        >
+          {BERLIN_RUECKRUF_SHOP}
+          {berlinCount > 0 ? <span className="system-phone-tab-count">{berlinCount}</span> : null}
+        </button>
+        </>
       ) : null}
       {canSeeArchiv ? (
         <button
@@ -456,6 +472,8 @@ const System = () => {
   const [inboxTab, setInboxTab] = useState('ungelesen');
   const [archivSearch, setArchivSearch] = useState('');
   const [offenSearch, setOffenSearch] = useState('');
+  const [berlinFilter, setBerlinFilter] = useState(EMPTY_OFFEN_FILTER);
+  const [berlinSearch, setBerlinSearch] = useState('');
   const [offenFilter, setOffenFilter] = useState(EMPTY_OFFEN_FILTER);
   const [archivFilter, setArchivFilter] = useState(EMPTY_OFFEN_FILTER);
   const [statusSavingId, setStatusSavingId] = useState('');
@@ -491,6 +509,10 @@ const System = () => {
 
   const leadOffenEntries = useMemo(
     () => leadTickets.filter(isLeadInNeu).map(leadToNeuEntry),
+    [leadTickets]
+  );
+  const leadBerlinEntries = useMemo(
+    () => leadTickets.filter(isBerlinRueckrufTicket).map(leadToNeuEntry),
     [leadTickets]
   );
   const leadArchivEntries = useMemo(
@@ -532,8 +554,15 @@ const System = () => {
         .filter((entry) => matchesOffenFilter(entry, archivFilter))
         .filter((entry) => entryMatchesCustomerNameSearch(entry, archivSearch));
     }
+    if (listTab === BERLIN_RUECKRUF_TAB) {
+      return leadBerlinEntries
+        .filter((entry) => matchesOffenFilter(entry, berlinFilter))
+        .filter((entry) => entryMatchesCustomerNameSearch(entry, berlinSearch))
+        .slice()
+        .sort((a, b) => compareOffenEntries(a, b, leadEditId));
+    }
     return entries.filter((entry) => !isVorvertragArchived(entry));
-  }, [entries, listTab, archivSearch, archivFilter, offenSearch, offenEntriesAll, archivEntriesAll, offenFilter, leadEditId]);
+  }, [entries, listTab, archivSearch, archivFilter, offenSearch, offenEntriesAll, archivEntriesAll, offenFilter, leadEditId, leadBerlinEntries, berlinFilter, berlinSearch]);
 
   const offenFilialeOptions = useMemo(
     () => ticketFilialeFilterOptions(offenEntriesAll, filialeOptions),
@@ -591,10 +620,35 @@ const System = () => {
     return uniqueFilterValues([...fromConfig, ...fromTickets]).filter(isStadtFilterOption);
   }, [questionConfig, archivEntriesAll]);
 
+  const berlinFilialeOptions = useMemo(
+    () => ticketFilialeFilterOptions(leadBerlinEntries, filialeOptions),
+    [filialeOptions, leadBerlinEntries]
+  );
+  const berlinBearbeiterOptions = useMemo(
+    () => ticketBearbeiterFilterOptions(leadBerlinEntries),
+    [leadBerlinEntries]
+  );
+  const berlinFacetCounts = useMemo(
+    () => ticketFacetCounts(leadBerlinEntries, berlinFilter),
+    [leadBerlinEntries, berlinFilter]
+  );
+  const berlinO2Options = useMemo(() => {
+    const fromConfig = questionDropdownOptions('o2Kunde', questionConfig) || [...LEAD_O2_OPTIONS];
+    const fromTickets = leadBerlinEntries.map((entry) => entry?.o2Kunde);
+    return uniqueFilterValues([...fromConfig, ...fromTickets]);
+  }, [questionConfig, leadBerlinEntries]);
+  const berlinStadtOptions = useMemo(() => {
+    const fromConfig = questionDropdownOptions('stadt', questionConfig) || [];
+    const fromTickets = leadBerlinEntries.map((entry) => entry?.stadt);
+    return uniqueFilterValues([...fromConfig, ...fromTickets]).filter(isStadtFilterOption);
+  }, [questionConfig, leadBerlinEntries]);
+
   const offenCount = offenEntriesAll.length;
   const offenVisibleCount = listTab === 'offen' ? filteredEntries.length : offenCount;
   const archivCount = archivEntriesAll.length;
   const archivVisibleCount = listTab === 'archiv' ? filteredEntries.length : archivCount;
+  const berlinCount = leadBerlinEntries.length;
+  const berlinVisibleCount = listTab === BERLIN_RUECKRUF_TAB ? filteredEntries.length : berlinCount;
 
   const archivedEntries = useMemo(
     () => (isMnpSection ? mnpOnlyEntries : vorvertragOnlyEntries).filter((entry) => isVorvertragArchived(entry)),
@@ -755,6 +809,7 @@ const System = () => {
     const allowed =
       listTab === 'nachrichten' ||
       (listTab === 'offen' && canViewTicketingOffen(user)) ||
+      (listTab === BERLIN_RUECKRUF_TAB && canViewTicketingOffen(user)) ||
       (listTab === 'auto' && canManageAutoAbfrage(user)) ||
       ((listTab === 'erstellen' || listTab === 'archiv') && canManageTicketingSystem(user));
     if (!allowed) setListTab('nachrichten');
@@ -1104,7 +1159,7 @@ const System = () => {
       setError('Änderung konnte nicht gespeichert werden. Bitte erneut versuchen.');
       return;
     }
-    if (statusChanged && isLeadArchived(saved)) goToStatusTab('archiv');
+    if (statusChanged && isLeadArchived(saved) && !isBerlinRueckrufTicket(saved)) goToStatusTab('archiv');
     closeTicketEditor();
   };
 
@@ -1291,7 +1346,9 @@ const System = () => {
             : t
         )
       );
-      goToStatusTab(isArchivedTicketStatus(nextLead) ? 'archiv' : 'offen');
+      if (!isBerlinRueckrufTicket(entry)) {
+        goToStatusTab(isArchivedTicketStatus(nextLead) ? 'archiv' : 'offen');
+      }
       setHighlightedId(id);
       return;
     }
@@ -1443,6 +1500,7 @@ const System = () => {
               {canSeeAnweisung && anweisungUnread ? <span className="system-tab-count">Anweisung</span> : null}
             </button>
             {canSeeOffen ? (
+              <>
               <button
                 type="button"
                 role="tab"
@@ -1455,6 +1513,19 @@ const System = () => {
               >
                 Geöffnete Tickets ({offenVisibleCount})
               </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={listTab === BERLIN_RUECKRUF_TAB}
+                className={`system-tab${listTab === BERLIN_RUECKRUF_TAB ? ' system-tab--active' : ''}`}
+                onClick={() => {
+                  setListTab(BERLIN_RUECKRUF_TAB);
+                  setArchivSearch('');
+                }}
+              >
+                {BERLIN_RUECKRUF_SHOP} ({berlinVisibleCount})
+              </button>
+              </>
             ) : null}
             {canManageVorvertrag ? (
               <button
@@ -1714,7 +1785,7 @@ const System = () => {
         </div>
       ) : null}
 
-      {isLeadSection && (listTab === 'offen' || listTab === 'archiv') ? (
+      {isLeadSection && (listTab === 'offen' || listTab === 'archiv' || listTab === BERLIN_RUECKRUF_TAB) ? (
         <TicketingPhoneTabs
           active={listTab}
           ungelesenCount={leadUnread}
@@ -1722,6 +1793,7 @@ const System = () => {
           kundenrueckmeldungCount={leadKundenrueckmeldungCount}
           offenCount={offenVisibleCount}
           archivCount={archivVisibleCount}
+          berlinCount={berlinVisibleCount}
           canSeeOffen={canSeeOffen}
           canSeeArchiv={canManageVorvertrag}
           onSelect={(tab) => {
@@ -1736,12 +1808,17 @@ const System = () => {
               setArchivSearch('');
               return;
             }
+            if (tab === BERLIN_RUECKRUF_TAB) {
+              setListTab(BERLIN_RUECKRUF_TAB);
+              setArchivSearch('');
+              return;
+            }
             setListTab('archiv');
           }}
         />
       ) : null}
 
-      {isLeadSection && (listTab === 'offen' || listTab === 'archiv') && editingLead ? (
+      {isLeadSection && (listTab === 'offen' || listTab === 'archiv' || listTab === BERLIN_RUECKRUF_TAB) && editingLead ? (
         <div ref={formRef}>
           <LeadNachrichtHistory
             ticket={editingLead}
@@ -1759,8 +1836,8 @@ const System = () => {
         </div>
       ) : null}
 
-      {listTab === 'offen' || listTab === 'archiv' ? (
-      <section className={`vorvertrag-table-section${listTab === 'offen' ? ' vorvertrag-table-section--offen' : ''}`} ref={cardsSectionRef}>
+      {listTab === 'offen' || listTab === 'archiv' || listTab === BERLIN_RUECKRUF_TAB ? (
+      <section className={`vorvertrag-table-section${listTab === 'offen' || listTab === BERLIN_RUECKRUF_TAB ? ' vorvertrag-table-section--offen' : ''}`} ref={cardsSectionRef}>
         {listTab === 'offen' ? (
           <TicketListBar
             idPrefix="offen-filter"
@@ -1815,6 +1892,29 @@ const System = () => {
             }
           />
         ) : null}
+        {listTab === BERLIN_RUECKRUF_TAB ? (
+          <TicketListBar
+            idPrefix="berlin-filter"
+            filtersAriaLabel="Berlin-Rückruf filtern"
+            filter={berlinFilter}
+            onFilterChange={setBerlinFilter}
+            search={berlinSearch}
+            onSearchChange={setBerlinSearch}
+            onReset={() => {
+              setBerlinFilter(EMPTY_OFFEN_FILTER);
+              setBerlinSearch('');
+            }}
+            visibleCount={filteredEntries.length}
+            totalCount={berlinCount}
+            filialeOptions={berlinFilialeOptions}
+            o2Options={berlinO2Options}
+            stadtOptions={berlinStadtOptions}
+            typOptions={offenTypOptions}
+            statusOptions={offenStatusOptions}
+            bearbeiterOptions={berlinBearbeiterOptions}
+            facetCounts={berlinFacetCounts}
+          />
+        ) : null}
         {listTab === 'archiv' ? (
           <TicketListBar
             idPrefix="archiv-filter"
@@ -1852,9 +1952,13 @@ const System = () => {
               ? 'Keine Treffer im Archiv für diese Filter.'
               : listTab === 'archiv'
                 ? 'Keine Einträge im Archiv.'
-                : ticketFilterActive(offenFilter, offenSearch)
-                  ? 'Keine Treffer für diese Filter.'
-                  : 'Keine offenen Einträge.'}
+                : listTab === BERLIN_RUECKRUF_TAB && ticketFilterActive(berlinFilter, berlinSearch)
+                  ? 'Keine Treffer für Berlin-Rückruf.'
+                  : listTab === BERLIN_RUECKRUF_TAB
+                    ? 'Keine Tickets für Berlin-Rückruf.'
+                    : ticketFilterActive(offenFilter, offenSearch)
+                      ? 'Keine Treffer für diese Filter.'
+                      : 'Keine offenen Einträge.'}
           </p>
         ) : (
           <div className="vorvertrag-table-wrapper">
@@ -1892,7 +1996,7 @@ const System = () => {
                     fallbackMitarbeiter={defaultMitarbeiter}
                     showPriority={listTab !== 'archiv'}
                     showSprache={listTab !== 'archiv'}
-                    canEditStaffNames={canEditStaffNames && listTab === 'offen'}
+                    canEditStaffNames={canEditStaffNames && (listTab === 'offen' || listTab === BERLIN_RUECKRUF_TAB)}
                     onStaffNameChange={handleStaffNameChange}
                     onFotosChange={handleFotosChange}
                   />
