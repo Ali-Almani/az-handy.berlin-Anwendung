@@ -1274,7 +1274,7 @@ const CallcenterNachrichten = ({
         });
       };
       patchTicket(id, markArchived);
-      onStatusApplied?.(id, 'archiv');
+      if (value !== NACHRICHTEN_KEIN_VERKAUF) onStatusApplied?.(id, 'archiv');
       return;
     }
 
