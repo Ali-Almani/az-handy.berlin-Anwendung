@@ -699,6 +699,10 @@ const CallcenterNachrichten = ({
   const sendTextRef = useRef(() => false);
   const sendBusyRef = useRef(false);
   draftRef.current = draft;
+  const resetComposerHeight = () => {
+    const el = composerRef.current;
+    if (el) el.style.height = '';
+  };
   const anweisungSkipSave = useRef(true);
   const anweisungDirty = useRef(false);
   const waPatchTimer = useRef(null);
@@ -1124,6 +1128,7 @@ const CallcenterNachrichten = ({
     window.clearTimeout(customerTypingTimer.current);
     setActiveId(id);
     setDraft('');
+    resetComposerHeight();
     setDraftPrev('');
     setDraftTranslateError('');
     setPendingImages([]);
@@ -1625,6 +1630,7 @@ const CallcenterNachrichten = ({
     };
     draftRef.current = '';
     setDraft('');
+    resetComposerHeight();
     setDraftPrev('');
     setDraftTranslateError('');
     setPendingImages([]);
@@ -2971,6 +2977,7 @@ const CallcenterNachrichten = ({
                     value={draft}
                     onChange={(ev) => {
                       setDraft(ev.target.value);
+                      if (!ev.target.value) resetComposerHeight();
                       setCursorAt(ev.target.selectionStart || 0);
                       setDraftSelection(null);
                       if (draftPrev) setDraftPrev('');
