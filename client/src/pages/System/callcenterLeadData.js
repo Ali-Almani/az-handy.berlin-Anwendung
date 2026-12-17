@@ -2276,6 +2276,7 @@ export function leadToNeuEntry(lead) {
     shop2: String(lead?.shop2 || '').trim(),
     reservieren: displayTicketReservieren(lead),
     kundeVorname: lead.customerName || lead.rufnummer || lead.angebot || 'Nachricht',
+    preview: String((Array.isArray(lead.messages) ? lead.messages[lead.messages.length - 1]?.text : '') || '').slice(0, 280),
     kundeNachname: '',
     datum: lead.terminDatum || String(lead.createdAt || '').slice(0, 10),
     createdAt: lead.createdAt || (Array.isArray(lead.messages) ? lead.messages[0]?.at : '') || '',

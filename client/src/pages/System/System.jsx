@@ -390,7 +390,7 @@ function TicketListBar({
           <span className="visually-hidden">Name, Nummer oder ID</span>
           <input
             id={fid('suche')}
-            type="search"
+            type="text"
             className="form-input"
             value={search}
             onChange={(ev) => onSearchChange(ev.target.value)}

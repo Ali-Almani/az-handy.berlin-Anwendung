@@ -1,3 +1,4 @@
+import { compactShopLabel, displayTicketId, phoneDigits, shopOptionLabel } from './callcenterLeadData';
 import { emptyMnpDetails, mnpDetailsFromEingabe } from './mnpConstants';
 import { normalizeMitOhne } from './vorvertragGeraeteUtils';
 
@@ -14,9 +15,34 @@ export function customerKey(entry) {
   return `name:${vorname}|${nachname}`;
 }
 
+function searchDigitVariants(value) {
+  const raw = String(value ?? '').replace(/\D/g, '');
+  const variants = new Set();
+  const add = (digits) => {
+    const next = String(digits || '').replace(/\D/g, '');
+    if (next.length >= 4) variants.add(next);
+  };
+  add(raw);
+  add(phoneDigits(value));
+  if (raw.startsWith('49') && raw.length > 4) add(`0${raw.slice(2)}`);
+  if (raw.startsWith('0')) add(`49${raw.slice(1)}`);
+  return [...variants];
+}
+
 function archiveSearchHaystack(entry) {
   const id = String(entry?.id ?? '').trim();
   const ticketNr = String(entry?.ticketNr ?? '').trim();
+  const shownId = displayTicketId(entry);
+  const shops = [entry?.shop, entry?.filiale, entry?.shop1, entry?.shop2]
+    .map((value) => String(value || '').trim())
+    .filter(Boolean);
+  const people = [
+    entry?.mitarbeiterName,
+    entry?.shopMitarbeiter,
+    ...(Array.isArray(entry?.mitarbeiterNames) ? entry.mitarbeiterNames : []),
+    ...(Array.isArray(entry?.shopMitarbeiterNames) ? entry.shopMitarbeiterNames : [])
+  ];
+  const lastMessage = Array.isArray(entry?.messages) ? entry.messages[entry.messages.length - 1] : null;
   return [
     customerLabel(entry),
     entry?.kundeVorname,
@@ -27,11 +53,20 @@ function archiveSearchHaystack(entry) {
     entry?.rufnummer,
     entry?.waId,
     entry?.angebot,
-    entry?.shop,
+    entry?.produktNotiz,
+    entry?.stadt,
+    entry?.marketingNotiz,
+    entry?.preview,
+    lastMessage?.text,
+    ...shops,
+    ...shops.flatMap((shop) => [shopOptionLabel(shop), compactShopLabel(shop)]),
+    ...people,
     id,
     ticketNr,
-    id.replace(/[^a-zA-Z0-9]/g, ''),
-    ticketNr.replace(/[^a-zA-Z0-9]/g, '')
+    shownId,
+    id.replace(/[^a-z0-9]/gi, ''),
+    ticketNr.replace(/[^a-z0-9]/gi, ''),
+    String(shownId || '').replace(/[^a-z0-9]/gi, '')
   ]
     .filter(Boolean)
     .join(' ')
@@ -44,13 +79,15 @@ export function entryMatchesCustomerNameSearch(entry, query) {
   const terms = q.split(/\s+/).filter(Boolean);
   const haystack = archiveSearchHaystack(entry);
   if (terms.every((term) => haystack.includes(term))) return true;
+  const compactQuery = q.replace(/[^a-z0-9äöüß]/gi, '');
+  const compactHaystack = haystack.replace(/[^a-z0-9äöüß]/gi, '');
+  if (compactQuery.length >= 2 && compactHaystack.includes(compactQuery)) return true;
   const qDigits = q.replace(/\D/g, '');
   if (qDigits.length >= 4) {
-    const nums = [entry?.rufnummer, entry?.handle, entry?.waId, entry?.id, entry?.ticketNr]
-      .map((value) => String(value || '').replace(/\D/g, ''))
-      .filter(Boolean)
-      .join(' ');
-    if (nums.includes(qDigits)) return true;
+    const needles = searchDigitVariants(q);
+    const nums = [entry?.rufnummer, entry?.handle, entry?.waId, entry?.id, entry?.ticketNr, displayTicketId(entry)]
+      .flatMap((value) => searchDigitVariants(value));
+    if (needles.some((needle) => nums.some((hay) => hay.includes(needle)))) return true;
   }
   return false;
 }
