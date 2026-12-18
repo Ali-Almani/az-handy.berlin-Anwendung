@@ -234,23 +234,29 @@
 }
 
 .sz-rueck-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.22rem 0.28rem;
+  flex: 1 1 100%;
+  width: 100%;
+  min-width: 0;
   align-items: center;
 }
 
 .sz-rueck-filter {
   margin: 0;
+  min-width: 0;
 }
 
 .sz-rueck-filter__select {
-  width: auto;
-  min-width: 7.2rem;
-  max-width: 16rem;
-  min-height: 2.05rem;
-  padding: 0.28rem 1.4rem 0.28rem 0.5rem;
-  font-size: 0.82rem;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  height: 1.55rem;
+  min-height: 1.55rem;
+  padding: 0.06rem 1.05rem 0.06rem 0.32rem;
+  font-size: 0.7rem;
+  line-height: 1.15;
 }
 
 .sz-filiale-select-wrap {
