@@ -785,6 +785,8 @@ export default function LeadFragenForm({
     const type = added?.type || 'text';
     const label = ticketFormCustomLabel(questionConfig, field) || labelFor(field, '');
     if (!label) return null;
+    const bareLabel = label.trim().toLowerCase().replace(/\?+$/, '');
+    if (bareLabel === 'telefonnummer' || bareLabel === 'phone number') return null;
     const inputId = `${idPrefix}-${field}`;
     if (type === 'dropdown') {
       const options = questionDropdownOptions(field, questionConfig) || [];

@@ -500,6 +500,11 @@ function isPhoneAutoLabel(label) {
     || (/رقم/.test(s) && /هاتف/.test(s));
 }
 
+function isBareTelefonnummerLabel(label) {
+  const s = String(label || '').trim().toLowerCase().replace(/\?+$/, '');
+  return s === 'telefonnummer' || s === 'phone number';
+}
+
 function phoneAutoRank(label) {
   const s = String(label || '').trim().toLowerCase();
   if (s === 'telefonnummer' || s === 'phone number') return 0;
@@ -3419,13 +3424,13 @@ const CallcenterNachrichten = ({
             ) : null}
             {active && Object.keys(active.autoAnswers || {}).length ? (
               <>
-                {Object.entries(active.autoAnswers).some(([, entry]) => isPhoneAutoLabel(entry?.label) && String(entry?.value || '').trim()) ? (
+                {Object.entries(active.autoAnswers).some(([, entry]) => isPhoneAutoLabel(entry?.label) && !isBareTelefonnummerLabel(entry?.label) && String(entry?.value || '').trim()) ? (
                   <div className="sz-questions-form">
                     {Object.entries(active.autoAnswers)
                       .sort((a, b) => phoneAutoRank(a[1]?.label) - phoneAutoRank(b[1]?.label))
                       .map(([id, entry]) => {
                       const value = String(entry?.value || '').trim();
-                      if (!value || !isPhoneAutoLabel(entry?.label)) return null;
+                      if (!value || !isPhoneAutoLabel(entry?.label) || isBareTelefonnummerLabel(entry?.label)) return null;
                       return (
                         <AutoPhoneField
                           key={id}
