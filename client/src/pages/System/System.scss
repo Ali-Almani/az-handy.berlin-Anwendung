@@ -28,6 +28,19 @@
   gap: $spacing-xs;
   margin-bottom: $spacing-md;
   border-bottom: 1px solid $border-color;
+
+  @media (max-width: $breakpoint-xl - 1px) {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+
+    .system-tab {
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+  }
 }
 
 .system-tab {
@@ -171,8 +184,23 @@
   .system-page.container,
   body.layout-host--schnelltest .main > .system-page.container {
     max-width: none;
+    width: 100%;
     padding-left: 0;
     padding-right: 0;
+  }
+
+  .system-page-card {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+
+    &:hover {
+      box-shadow: none;
+    }
   }
 
   .system-page-title,

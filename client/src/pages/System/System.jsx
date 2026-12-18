@@ -1721,10 +1721,15 @@ const System = () => {
           canOpenArchiv={canManageVorvertrag}
           offenCount={offenCount}
           archivCount={archivCount}
+          berlinCount={berlinCount}
           inboxTab={inboxTab}
           onInboxTabChange={setInboxTab}
           onOpenOffen={() => {
             setListTab('offen');
+            setArchivSearch('');
+          }}
+          onOpenBerlin={() => {
+            setListTab(BERLIN_RUECKRUF_TAB);
             setArchivSearch('');
           }}
           onOpenArchiv={() => setListTab('archiv')}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   SOCIAL_CHANNELS,
   NACHRICHTEN_FILIALE_GROUPS,
+  BERLIN_RUECKRUF_SHOP,
   KEIN_VERKAUF_LABEL,
   KUNDENRUECKMELDUNG_TAB,
   isAgedStaffReplyTicket,
@@ -621,7 +622,9 @@ const CallcenterNachrichten = ({
   canOpenArchiv = false,
   offenCount = 0,
   archivCount = 0,
+  berlinCount = 0,
   onOpenOffen,
+  onOpenBerlin,
   onOpenArchiv,
   onOpenTicket,
   inboxTab = 'ungelesen',
@@ -2091,6 +2094,7 @@ const CallcenterNachrichten = ({
                 ) : null}
               </button>
               {canOpenOffen ? (
+                <>
                 <button
                   type="button"
                   role="tab"
@@ -2103,6 +2107,19 @@ const CallcenterNachrichten = ({
                     <span className="sz-read-tab-count">{offenCount}</span>
                   ) : null}
                 </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={false}
+                  className="sz-read-tab sz-read-tab--phone"
+                  onClick={() => onOpenBerlin?.()}
+                >
+                  {BERLIN_RUECKRUF_SHOP}
+                  {berlinCount > 0 ? (
+                    <span className="sz-read-tab-count">{berlinCount}</span>
+                  ) : null}
+                </button>
+                </>
               ) : null}
               {canOpenArchiv ? (
                 <button
