@@ -268,6 +268,17 @@ function entryFilialeValue(entry) {
   return String(entry?.filiale || entry?.shop || '').trim();
 }
 
+function compareOffenByDatumNewest(a, b) {
+  const ad = String(a?.datum || '').trim().slice(0, 10);
+  const bd = String(b?.datum || '').trim().slice(0, 10);
+  if (!ad && bd) return 1;
+  if (ad && !bd) return -1;
+  if (ad !== bd) return bd.localeCompare(ad);
+  const at = Date.parse(a?.createdAt || '') || 0;
+  const bt = Date.parse(b?.createdAt || '') || 0;
+  return bt - at;
+}
+
 function entryTicketStatus(entry) {
   return isLeadEntry(entry)
     ? migrateLeadTicketStatus(entry?.ticketStatus)
@@ -475,6 +486,7 @@ const System = () => {
   const [berlinFilter, setBerlinFilter] = useState(EMPTY_OFFEN_FILTER);
   const [berlinSearch, setBerlinSearch] = useState('');
   const [offenFilter, setOffenFilter] = useState(EMPTY_OFFEN_FILTER);
+  const [offenSortByDate, setOffenSortByDate] = useState(false);
   const [archivFilter, setArchivFilter] = useState(EMPTY_OFFEN_FILTER);
   const [statusSavingId, setStatusSavingId] = useState('');
   const [leadTickets, setLeadTickets] = useState(() => loadLeadTickets());
@@ -547,7 +559,11 @@ const System = () => {
         .filter((entry) => matchesOffenFilter(entry, offenFilter))
         .filter((entry) => entryMatchesCustomerNameSearch(entry, offenSearch))
         .slice()
-        .sort((a, b) => compareOffenEntries(a, b, leadEditId));
+        .sort((a, b) => (
+          offenSortByDate
+            ? compareOffenByDatumNewest(a, b)
+            : compareOffenEntries(a, b, leadEditId)
+        ));
     }
     if (listTab === 'archiv') {
       return archivEntriesAll
@@ -562,7 +578,7 @@ const System = () => {
         .sort((a, b) => compareOffenEntries(a, b, leadEditId));
     }
     return entries.filter((entry) => !isVorvertragArchived(entry));
-  }, [entries, listTab, archivSearch, archivFilter, offenSearch, offenEntriesAll, archivEntriesAll, offenFilter, leadEditId, leadBerlinEntries, berlinFilter, berlinSearch]);
+  }, [entries, listTab, archivSearch, archivFilter, offenSearch, offenEntriesAll, archivEntriesAll, offenFilter, leadEditId, leadBerlinEntries, berlinFilter, berlinSearch, offenSortByDate]);
 
   const offenFilialeOptions = useMemo(
     () => ticketFilialeFilterOptions(offenEntriesAll, filialeOptions),
@@ -1971,7 +1987,20 @@ const System = () => {
               <thead>
                 <tr>
                   <th className="vorvertrag-table__th--id">ID</th>
-                  <th className="vorvertrag-table__th--compact">Datum</th>
+                  <th className="vorvertrag-table__th--compact">
+                    {listTab === 'offen' ? (
+                      <button
+                        type="button"
+                        className={`vorvertrag-table__sort${offenSortByDate ? ' vorvertrag-table__sort--active' : ''}`}
+                        aria-pressed={offenSortByDate}
+                        title={offenSortByDate ? 'Neueste zuerst' : 'Nach Datum sortieren, neueste zuerst'}
+                        onClick={() => setOffenSortByDate((on) => !on)}
+                      >
+                        Datum
+                        {offenSortByDate ? <span aria-hidden="true"> ↓</span> : null}
+                      </button>
+                    ) : 'Datum'}
+                  </th>
                   <th className="vorvertrag-table__th--compact">Zeit</th>
                   <th className="vorvertrag-table__th--angebot">Angebot</th>
                   {listTab !== 'archiv' ? <th className="vorvertrag-table__th--meta">Priorität</th> : null}

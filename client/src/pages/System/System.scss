@@ -1152,6 +1152,23 @@
       line-height: 1.15;
     }
 
+    .vorvertrag-table__sort {
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-weight: inherit;
+      cursor: pointer;
+      white-space: nowrap;
+
+      &:hover,
+      &--active {
+        color: $primary-color;
+      }
+    }
+
     .vorvertrag-table__th--angebot {
       font-size: 0.6rem;
       padding: 0.28rem 0.22rem;
