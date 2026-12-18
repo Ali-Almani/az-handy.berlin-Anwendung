@@ -493,6 +493,86 @@ function withRueckCount(label, count) {
   return `${label} (${count})`;
 }
 
+function isGelesenInboxTicket(ticket, now) {
+  return !isManualLeadTicket(ticket)
+    && !isLeadArchived(ticket)
+    && !ticket?.unread
+    && !isKeinVerkaufTicket(ticket, now)
+    && !isAgedStaffReplyTicket(ticket, now);
+}
+
+function InboxFacetFilters({ filter, onChange, o2Options, angebotOptions, counts }) {
+  const setField = (key) => (ev) => onChange((prev) => ({ ...prev, [key]: ev.target.value }));
+  return (
+    <div className="sz-rueck-filters">
+      <label className="sz-rueck-filter">
+        <span className="visually-hidden">O2 Kunde</span>
+        <select
+          className="form-input sz-rueck-filter__select"
+          value={filter.o2Kunde}
+          aria-label="O2 Kunde"
+          onChange={setField('o2Kunde')}
+        >
+          <option value="">O2 Kunde</option>
+          {o2Options.map((option) => (
+            <option key={option} value={option}>
+              {withRueckCount(option, counts.o2Kunde.get(option) || 0)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="sz-rueck-filter">
+        <span className="visually-hidden">Stadt</span>
+        <select
+          className="form-input sz-rueck-filter__select"
+          value={filter.stadt}
+          aria-label="Stadt"
+          onChange={setField('stadt')}
+        >
+          <option value="">Stadt</option>
+          {RUECK_STADT_OPTIONS.map((option) => (
+            <option key={option} value={option}>
+              {withRueckCount(option, counts.stadt.get(option) || 0)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="sz-rueck-filter">
+        <span className="visually-hidden">Angebote</span>
+        <select
+          className="form-input sz-rueck-filter__select"
+          value={filter.angebot}
+          aria-label="Angebote"
+          onChange={setField('angebot')}
+        >
+          <option value="">Angebote</option>
+          {angebotOptions.map((option) => (
+            <option key={option} value={option}>
+              {withRueckCount(option, counts.angebot.get(option) || 0)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="sz-rueck-filter">
+        <span className="visually-hidden">Datum</span>
+        <select
+          className="form-input sz-rueck-filter__select"
+          value={filter.datum}
+          aria-label="Datum"
+          onChange={setField('datum')}
+        >
+          <option value="">Datum</option>
+          {RUECK_DATUM_OPTIONS.map((option) => (
+            <option key={option.id} value={option.id}>
+              {withRueckCount(option.label, counts.datum.get(option.id) || 0)}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+}
+
 function ticketMatchesChannel(ticket, channel, now) {
   return ticketMatchesNachrichtenChannel(ticket, channel, now);
 }
@@ -650,6 +730,7 @@ const CallcenterNachrichten = ({
     }
   };
   const [rueckFilter, setRueckFilter] = useState({ o2Kunde: '', stadt: '', angebot: '', datum: '' });
+  const [gelesenFilter, setGelesenFilter] = useState({ o2Kunde: '', stadt: '', angebot: '', datum: '' });
   const [inboxNotiz, setInboxNotiz] = useState(() => loadInboxNotiz());
   const [inboxAnweisung, setInboxAnweisung] = useState('');
   const [anweisungUnread, setAnweisungUnread] = useState(false);
@@ -731,16 +812,22 @@ const CallcenterNachrichten = ({
           if (t.id !== activeId && !rueckMatchesFilter(t, rueckFilter, '', new Date(nowTick))) return false;
           return true;
         }
-        if (q) return ticketMatchesInboxSearch(t, q);
+        if (q) {
+          if (!ticketMatchesInboxSearch(t, q)) return false;
+          if (readTab === 'gelesen' && t.id !== activeId && !rueckMatchesFilter(t, gelesenFilter, '', new Date(nowTick))) return false;
+          return true;
+        }
         if (!ticketMatchesChannel(t, channel, nowTick)) return false;
         if (readTab === 'ungelesen') return Boolean(t.unread) || t.id === activeId;
         if (readTab === 'gelesen') {
-          return (!t.unread && !isKeinVerkaufTicket(t, nowTick) && !isAgedStaffReplyTicket(t, nowTick)) || t.id === activeId;
+          if (t.id === activeId) return true;
+          if (!isGelesenInboxTicket(t, nowTick)) return false;
+          return rueckMatchesFilter(t, gelesenFilter, '', new Date(nowTick));
         }
         return !t.unread;
       })
       .sort((a, b) => String(lastMessageAt(b)).localeCompare(String(lastMessageAt(a))));
-  }, [list, channel, readTab, search, activeId, nowTick, rueckFilter]);
+  }, [list, channel, readTab, search, activeId, nowTick, rueckFilter, gelesenFilter]);
 
   const active = list.find((t) => t.id === activeId) || null;
   const agentTyping = Boolean(activeId && ticketTyping(activeId, 'agent'));
@@ -1091,6 +1178,9 @@ const CallcenterNachrichten = ({
   const rueckFilterActive = Boolean(
     rueckFilter.o2Kunde || rueckFilter.stadt || rueckFilter.angebot || rueckFilter.datum
   );
+  const gelesenFilterActive = Boolean(
+    gelesenFilter.o2Kunde || gelesenFilter.stadt || gelesenFilter.angebot || gelesenFilter.datum
+  );
   const rueckFacetCounts = useMemo(() => {
     const now = new Date(nowTick);
     const pool = list.filter((t) => (
@@ -1114,6 +1204,26 @@ const CallcenterNachrichten = ({
       datum: countOf('datum', (t) => rueckDatumBucket(t, now))
     };
   }, [list, nowTick, rueckFilter]);
+  const gelesenFacetCounts = useMemo(() => {
+    const now = new Date(nowTick);
+    const pool = list.filter((t) => isGelesenInboxTicket(t, nowTick) && ticketMatchesChannel(t, channel, nowTick));
+    const countOf = (skip, keyOf) => {
+      const map = new Map();
+      pool.forEach((t) => {
+        if (!rueckMatchesFilter(t, gelesenFilter, skip, now)) return;
+        const key = keyOf(t);
+        if (!key) return;
+        map.set(key, (map.get(key) || 0) + 1);
+      });
+      return map;
+    };
+    return {
+      o2Kunde: countOf('o2Kunde', (t) => String(t.o2Kunde || '').trim()),
+      stadt: countOf('stadt', (t) => rueckStadtBucket(t.stadt)),
+      angebot: countOf('angebot', (t) => String(t.angebot || '').trim()),
+      datum: countOf('datum', (t) => rueckDatumBucket(t, now))
+    };
+  }, [list, nowTick, gelesenFilter, channel]);
   const rueckWhatsappCount = useMemo(() => list.filter((t) => (
     isKeinVerkaufTicket(t, nowTick)
     && (normalizeSocialChannel(t.channel) === 'whatsapp' || isLiveWhatsAppTicket(t))
@@ -2199,72 +2309,13 @@ const CallcenterNachrichten = ({
                     </button>
                   ))}
                   {readTab === KUNDENRUECKMELDUNG_TAB ? (
-                    <div className="sz-rueck-filters">
-                      <label className="sz-rueck-filter">
-                        <span className="visually-hidden">O2 Kunde</span>
-                        <select
-                          className="form-input sz-rueck-filter__select"
-                          value={rueckFilter.o2Kunde}
-                          aria-label="O2 Kunde"
-                          onChange={(ev) => setRueckFilter((prev) => ({ ...prev, o2Kunde: ev.target.value }))}
-                        >
-                          <option value="">O2 Kunde</option>
-                          {rueckO2Options.map((option) => (
-                            <option key={option} value={option}>
-                              {withRueckCount(option, rueckFacetCounts.o2Kunde.get(option) || 0)}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="sz-rueck-filter">
-                        <span className="visually-hidden">Stadt</span>
-                        <select
-                          className="form-input sz-rueck-filter__select"
-                          value={rueckFilter.stadt}
-                          aria-label="Stadt"
-                          onChange={(ev) => setRueckFilter((prev) => ({ ...prev, stadt: ev.target.value }))}
-                        >
-                          <option value="">Stadt</option>
-                          {RUECK_STADT_OPTIONS.map((option) => (
-                            <option key={option} value={option}>
-                              {withRueckCount(option, rueckFacetCounts.stadt.get(option) || 0)}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="sz-rueck-filter">
-                        <span className="visually-hidden">Angebote</span>
-                        <select
-                          className="form-input sz-rueck-filter__select"
-                          value={rueckFilter.angebot}
-                          aria-label="Angebote"
-                          onChange={(ev) => setRueckFilter((prev) => ({ ...prev, angebot: ev.target.value }))}
-                        >
-                          <option value="">Angebote</option>
-                          {rueckAngebotOptions.map((option) => (
-                            <option key={option} value={option}>
-                              {withRueckCount(option, rueckFacetCounts.angebot.get(option) || 0)}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="sz-rueck-filter">
-                        <span className="visually-hidden">Datum</span>
-                        <select
-                          className="form-input sz-rueck-filter__select"
-                          value={rueckFilter.datum}
-                          aria-label="Datum"
-                          onChange={(ev) => setRueckFilter((prev) => ({ ...prev, datum: ev.target.value }))}
-                        >
-                          <option value="">Datum</option>
-                          {RUECK_DATUM_OPTIONS.map((option) => (
-                            <option key={option.id} value={option.id}>
-                              {withRueckCount(option.label, rueckFacetCounts.datum.get(option.id) || 0)}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    </div>
+                    <InboxFacetFilters
+                      filter={rueckFilter}
+                      onChange={setRueckFilter}
+                      o2Options={rueckO2Options}
+                      angebotOptions={rueckAngebotOptions}
+                      counts={rueckFacetCounts}
+                    />
                   ) : (
                   <>
                   <span className="sz-channel-row-sep" aria-hidden="true" />
@@ -2332,6 +2383,15 @@ const CallcenterNachrichten = ({
                       })}
                     </select>
                   </label>
+                  {readTab === 'gelesen' ? (
+                    <InboxFacetFilters
+                      filter={gelesenFilter}
+                      onChange={setGelesenFilter}
+                      o2Options={rueckO2Options}
+                      angebotOptions={rueckAngebotOptions}
+                      counts={gelesenFacetCounts}
+                    />
+                  ) : null}
                   </>
                   )}
                 </div>
@@ -2411,7 +2471,9 @@ const CallcenterNachrichten = ({
                       ? (rueckFilterActive
                         ? 'Keine Treffer für diese Filter.'
                         : 'Keine gelesenen Nachrichten älter als 24 Stunden.')
-                      : 'Keine gelesenen Nachrichten.'}
+                      : gelesenFilterActive
+                        ? 'Keine Treffer für diese Filter.'
+                        : 'Keine gelesenen Nachrichten.'}
               </li>
             ) : (
               filtered.map((t) => {
