@@ -22,6 +22,43 @@ import TicketPriorityField from './TicketPriorityField';
 import TicketLanguageField from './TicketLanguageField';
 import StadtPicker from './StadtPicker';
 
+function DeferredTextInput({ value, onCommit, onBlur, ...rest }) {
+  const [draft, setDraft] = useState(value || '');
+  const focused = useRef(false);
+  const draftRef = useRef(draft);
+  const valueRef = useRef(value || '');
+  const onCommitRef = useRef(onCommit);
+  draftRef.current = draft;
+  valueRef.current = value || '';
+  onCommitRef.current = onCommit;
+
+  useEffect(() => {
+    if (!focused.current) setDraft(value || '');
+  }, [value]);
+
+  useEffect(() => () => {
+    if (valueRef.current !== draftRef.current) onCommitRef.current(draftRef.current);
+  }, []);
+
+  return (
+    <input
+      {...rest}
+      value={draft}
+      onFocus={(ev) => {
+        focused.current = true;
+        rest.onFocus?.(ev);
+      }}
+      onChange={(ev) => setDraft(ev.target.value)}
+      onBlur={(ev) => {
+        focused.current = false;
+        if (valueRef.current !== ev.target.value) onCommitRef.current(ev.target.value);
+        valueRef.current = ev.target.value;
+        onBlur?.(ev);
+      }}
+    />
+  );
+}
+
 const FIELD_META = {
   priority: { label: 'Priorität', hasText: false },
   sprache: { label: 'Sprache', hasText: false },
@@ -610,12 +647,12 @@ export default function LeadFragenForm({
     ),
     produktNotiz: (
       <QuestionField key="produktNotiz" id={`${idPrefix}-produkt`} label={labelFor('produktNotiz', 'Produkt Notiz')}>
-        <input
+        <DeferredTextInput
           id={`${idPrefix}-produkt`}
           className="form-input"
           value={answers?.produktNotiz || ''}
           aria-label={labelFor('produktNotiz', 'Produkt Notiz')}
-          onChange={(ev) => patch('produktNotiz', ev.target.value)}
+          onCommit={(next) => patch('produktNotiz', next)}
         />
       </QuestionField>
     ),
@@ -636,14 +673,14 @@ export default function LeadFragenForm({
         label={labelFor('marketingNotiz', 'Marketing Notiz')}
         required={isRequired('marketingNotiz')}
       >
-        <input
+        <DeferredTextInput
           id={`${idPrefix}-marketing`}
           className="form-input"
           value={answers?.marketingNotiz || ''}
           aria-label={labelFor('marketingNotiz', 'Marketing Notiz')}
           required={isRequired('marketingNotiz')}
           aria-required={isRequired('marketingNotiz') || undefined}
-          onChange={(ev) => patch('marketingNotiz', ev.target.value)}
+          onCommit={(next) => patch('marketingNotiz', next)}
           onBlur={(ev) => onFieldBlur?.('marketingNotiz', ev.target.value)}
         />
       </QuestionField>
