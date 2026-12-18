@@ -1847,6 +1847,44 @@
   }
 }
 
+.sz-questions-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: $spacing-sm $spacing-md $spacing-md;
+}
+
+.sz-questions-body > .sz-questions-form,
+.sz-questions-body > .sz-questions-meta {
+  display: contents;
+}
+
+.sz-questions-body > .sz-template-edit {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.sz-questions-body .form-group {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.sz-questions-body .form-group > .form-input,
+.sz-questions-body .form-group > select.form-input,
+.sz-questions-body .sz-qfield__range {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 2rem;
+}
+
+.sz-questions-body .sz-qfield__range {
+  align-items: stretch;
+}
+
 .sz-questions > .sz-questions-form,
 .sz-questions > .sz-template-edit {
   flex: 1;

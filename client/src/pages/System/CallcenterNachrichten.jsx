@@ -500,6 +500,13 @@ function isPhoneAutoLabel(label) {
     || (/رقم/.test(s) && /هاتف/.test(s));
 }
 
+function phoneAutoRank(label) {
+  const s = String(label || '').trim().toLowerCase();
+  if (s === 'telefonnummer' || s === 'phone number') return 0;
+  if (s.includes('kunden')) return 1;
+  return 2;
+}
+
 function isYesNoValue(value) {
   const s = String(value || '').trim().toLowerCase();
   return s === 'ja' || s === 'nein' || s === 'yes' || s === 'no' || s === 'نعم' || s === 'لا';
@@ -3346,6 +3353,7 @@ const CallcenterNachrichten = ({
               ) : null}
               </div>
             </div>
+            <div className="sz-questions-body">
             {active && answers && !templateEditing ? (
               <div className="sz-questions-meta">
                 <div className="form-group sz-qfield">
@@ -3413,7 +3421,9 @@ const CallcenterNachrichten = ({
               <>
                 {Object.entries(active.autoAnswers).some(([, entry]) => isPhoneAutoLabel(entry?.label) && String(entry?.value || '').trim()) ? (
                   <div className="sz-questions-form">
-                    {Object.entries(active.autoAnswers).map(([id, entry]) => {
+                    {Object.entries(active.autoAnswers)
+                      .sort((a, b) => phoneAutoRank(a[1]?.label) - phoneAutoRank(b[1]?.label))
+                      .map(([id, entry]) => {
                       const value = String(entry?.value || '').trim();
                       if (!value || !isPhoneAutoLabel(entry?.label)) return null;
                       return (
@@ -3452,6 +3462,7 @@ const CallcenterNachrichten = ({
                 ) : null}
               </>
             ) : null}
+            </div>
           </aside>
       </div>
       {lightboxSrc ? (
