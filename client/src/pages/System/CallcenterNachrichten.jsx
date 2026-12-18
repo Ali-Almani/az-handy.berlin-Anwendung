@@ -493,6 +493,62 @@ function withRueckCount(label, count) {
   return `${label} (${count})`;
 }
 
+function isPhoneAutoLabel(label) {
+  const s = String(label || '').trim().toLowerCase();
+  return s.includes('telefonnummer')
+    || s.includes('phone number')
+    || (/رقم/.test(s) && /هاتف/.test(s));
+}
+
+function isYesNoValue(value) {
+  const s = String(value || '').trim().toLowerCase();
+  return s === 'ja' || s === 'nein' || s === 'yes' || s === 'no' || s === 'نعم' || s === 'لا';
+}
+
+function AutoPhoneField({ id, label, value, onCommit }) {
+  const [draft, setDraft] = useState(value || '');
+  useEffect(() => {
+    setDraft(value || '');
+  }, [value]);
+  if (isYesNoValue(value)) {
+    return (
+      <div className="form-group sz-qfield">
+        <label htmlFor={id} className="sz-qfield__label">{label}</label>
+        <select
+          id={id}
+          className="form-input"
+          value={draft || value}
+          aria-label={label}
+          onChange={(ev) => {
+            setDraft(ev.target.value);
+            onCommit(ev.target.value);
+          }}
+        >
+          <option value="Ja">Ja</option>
+          <option value="Nein">Nein</option>
+        </select>
+      </div>
+    );
+  }
+  return (
+    <div className="form-group sz-qfield">
+      <label htmlFor={id} className="sz-qfield__label">{label}</label>
+      <input
+        id={id}
+        className="form-input"
+        type="tel"
+        inputMode="tel"
+        value={draft}
+        aria-label={label}
+        onChange={(ev) => setDraft(ev.target.value)}
+        onBlur={() => {
+          if (draft !== (value || '')) onCommit(draft);
+        }}
+      />
+    </div>
+  );
+}
+
 function isGelesenInboxTicket(ticket, now) {
   return !isManualLeadTicket(ticket)
     && !isLeadArchived(ticket)
@@ -1262,7 +1318,8 @@ const CallcenterNachrichten = ({
           shop1: next.shop1 || '',
           shop2: next.shop2 || '',
           priority: next.priority,
-          customAnswers
+          customAnswers,
+          autoAnswers: next.autoAnswers
         };
         waPatchTimer.current = window.setTimeout(() => {
           patchWhatsAppTicketApi(id, payload).catch(() => {});
@@ -3353,18 +3410,47 @@ const CallcenterNachrichten = ({
             />
             ) : null}
             {active && Object.keys(active.autoAnswers || {}).length ? (
-              <div className="sz-auto-answers">
-                {Object.entries(active.autoAnswers).map(([id, entry]) => {
-                  const value = String(entry?.value || '').trim();
-                  if (!value) return null;
-                  return (
-                    <p key={id} className="sz-auto-answers__row">
-                      <span>{entry?.label || id}</span>
-                      {value}
-                    </p>
-                  );
-                })}
-              </div>
+              <>
+                {Object.entries(active.autoAnswers).some(([, entry]) => isPhoneAutoLabel(entry?.label) && String(entry?.value || '').trim()) ? (
+                  <div className="sz-questions-form">
+                    {Object.entries(active.autoAnswers).map(([id, entry]) => {
+                      const value = String(entry?.value || '').trim();
+                      if (!value || !isPhoneAutoLabel(entry?.label)) return null;
+                      return (
+                        <AutoPhoneField
+                          key={id}
+                          id={`sz-auto-${id}`}
+                          label={entry?.label || id}
+                          value={value}
+                          onCommit={(next) => {
+                            patchTicket(active.id, (t) => ({
+                              ...t,
+                              autoAnswers: {
+                                ...(t.autoAnswers || {}),
+                                [id]: { ...(t.autoAnswers?.[id] || entry), value: next }
+                              }
+                            }));
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
+                ) : null}
+                {Object.entries(active.autoAnswers).some(([, entry]) => !isPhoneAutoLabel(entry?.label) && String(entry?.value || '').trim()) ? (
+                  <div className="sz-auto-answers">
+                    {Object.entries(active.autoAnswers).map(([id, entry]) => {
+                      const value = String(entry?.value || '').trim();
+                      if (!value || isPhoneAutoLabel(entry?.label)) return null;
+                      return (
+                        <p key={id} className="sz-auto-answers__row">
+                          <span>{entry?.label || id}</span>
+                          {value}
+                        </p>
+                      );
+                    })}
+                  </div>
+                ) : null}
+              </>
             ) : null}
           </aside>
       </div>
