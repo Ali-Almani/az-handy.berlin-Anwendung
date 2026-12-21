@@ -1976,14 +1976,14 @@ const CallcenterNachrichten = ({
           if (data?.ticket) ticket = data.ticket;
         }
         if (ticket) {
-          onTicketsChange?.((prev) => prev.map((t) => {
-            if (t.id !== ticket.id) return t;
-            const withoutThis = {
-              ...t,
-              messages: (t.messages || []).filter((m) => m.id !== optimisticId)
-            };
-            return withPendingOutgoingMessages(withoutThis, { ...ticket, liveWhatsApp: true });
-          }));
+          onTicketsChange?.((prev) => mergeWhatsAppTickets(
+            prev.map((t) => (
+              t.id === ticket.id
+                ? { ...t, messages: (t.messages || []).filter((m) => m.id !== optimisticId) }
+                : t
+            )),
+            [{ ...ticket, liveWhatsApp: true, messagesLite: false }]
+          ));
         }
       })().catch((err) => {
         pushOptimistic((t) => ({

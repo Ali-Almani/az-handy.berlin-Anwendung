@@ -151,8 +151,11 @@ export function toInboxListTicket(ticket) {
 
 function ticketSyncFingerprint(ticket) {
   if (!ticket || typeof ticket !== 'object') return '';
-  const { inboxRevision, ...rest } = ticket;
-  return JSON.stringify(rest);
+  const messages = Array.isArray(ticket.messages) ? ticket.messages : [];
+  const last = messages[messages.length - 1];
+  const { messages: _messages, inboxRevision: _revision, ...rest } = ticket;
+  const ids = messages.map((message) => `${message?.id || ''}:${message?.status || ''}`).join(',');
+  return `${JSON.stringify(rest)}|${messages.length}|${last?.id || ''}|${last?.at || ''}|${ids}`;
 }
 
 function stampInboxSync(state, before) {
