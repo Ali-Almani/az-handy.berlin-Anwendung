@@ -34,7 +34,7 @@ import {
 export { WHATSAPP_FILE_MAX_BYTES, WHATSAPP_NATIVE_VIDEO_MAX_BYTES };
 
 const FILE = 'whatsapp-inbox.json';
-const DEFAULT = () => ({ tickets: [] });
+const DEFAULT = () => ({ tickets: [], inboxRevision: 0, inboxDeleted: [] });
 const MEDIA_DIR = () => path.join(getDataDir(), 'uploads', 'whatsapp');
 const INBOX_PATH = () => path.join(getDataDir(), FILE);
 
@@ -76,16 +76,115 @@ function toListPreviewMessage(message) {
   };
 }
 
+function listOpenedAt(ticket) {
+  const stored = validIsoTime(ticket?.geoeffnetAt);
+  if (stored) return stored;
+  const log = Array.isArray(ticket?.editLog) ? ticket.editLog : [];
+  let oldest = '';
+  let oldestMs = Infinity;
+  for (const item of log) {
+    const stamp = validIsoTime(item?.timestamp);
+    const ms = Date.parse(stamp);
+    if (!stamp || !Number.isFinite(ms) || ms >= oldestMs) continue;
+    oldest = stamp;
+    oldestMs = ms;
+  }
+  if (oldest) return oldest;
+  const messages = Array.isArray(ticket?.messages) ? ticket.messages : [];
+  const agent = messages.find((message) => (
+    message?.from === 'agent'
+    && message?.auto !== 'welcome'
+    && message?.auto !== 'followup'
+    && validIsoTime(message?.at)
+  ));
+  if (agent) return validIsoTime(agent.at);
+  const manual = String(ticket?.channel || '') === 'ticket' || String(ticket?.source || '') === 'manual';
+  return manual ? validIsoTime(ticket?.createdAt) : '';
+}
+
 export function toInboxListTicket(ticket) {
   if (!ticket || typeof ticket !== 'object') return ticket;
   const messages = Array.isArray(ticket.messages) ? ticket.messages : [];
   const last = messages[messages.length - 1];
-  const { messages: _omit, ...rest } = ticket;
   return {
-    ...rest,
+    id: ticket.id,
+    ticketNr: ticket.ticketNr || '',
+    liveWhatsApp: Boolean(ticket.liveWhatsApp || ticket.waId),
+    waId: ticket.waId || '',
+    channel: ticket.channel || '',
+    customerName: ticket.customerName || '',
+    handle: ticket.handle || '',
+    rufnummer: ticket.rufnummer || '',
+    o2Kunde: ticket.o2Kunde || '',
+    angebot: ticket.angebot || '',
+    stadt: ticket.stadt || '',
+    terminDatum: ticket.terminDatum || '',
+    terminZeit: ticket.terminZeit || '',
+    shop: ticket.shop || '',
+    shop1: ticket.shop1 || '',
+    shop2: ticket.shop2 || '',
+    reservieren: ticket.reservieren || '',
+    ticketStatus: ticket.ticketStatus || '',
+    priority: ticket.priority || '',
+    sprache: ticket.sprache || '',
+    nachrichtArt: ticket.nachrichtArt || '',
+    unread: Boolean(ticket.unread),
+    source: ticket.source || '',
+    inboxGroup: ticket.inboxGroup || '',
+    mitarbeiterName: ticket.mitarbeiterName || '',
+    mitarbeiterNames: Array.isArray(ticket.mitarbeiterNames) ? ticket.mitarbeiterNames : [],
+    shopMitarbeiter: ticket.shopMitarbeiter || '',
+    shopMitarbeiterNames: Array.isArray(ticket.shopMitarbeiterNames) ? ticket.shopMitarbeiterNames : [],
+    kundenbesuchDatum: ticket.kundenbesuchDatum || '',
+    statusGeaendertDatum: ticket.statusGeaendertDatum || '',
+    statusGeaendertZeit: ticket.statusGeaendertZeit || '',
+    geoeffnetAt: listOpenedAt(ticket),
+    ersterKontaktAt: ticket.ersterKontaktAt || ticket.createdAt || '',
+    lastOpenedAt: ticket.lastOpenedAt || '',
+    createdAt: ticket.createdAt || '',
+    inboxRevision: Number(ticket.inboxRevision) || 0,
     messagesLite: true,
     messageCount: messages.length,
     messages: last ? [toListPreviewMessage(last)] : []
+  };
+}
+
+function ticketSyncFingerprint(ticket) {
+  if (!ticket || typeof ticket !== 'object') return '';
+  const { inboxRevision, ...rest } = ticket;
+  return JSON.stringify(rest);
+}
+
+function stampInboxSync(state, before) {
+  if (!Array.isArray(state.tickets)) state.tickets = [];
+  const afterIds = new Set(state.tickets.map((ticket) => String(ticket?.id || '')).filter(Boolean));
+  let revision = Number(state.inboxRevision) || 0;
+  let changed = false;
+  const nextRevision = () => {
+    if (!changed) {
+      revision += 1;
+      state.inboxRevision = revision;
+      changed = true;
+    }
+    return revision;
+  };
+  for (const ticket of state.tickets) {
+    const id = String(ticket?.id || '');
+    if (!id) continue;
+    if (before.get(id) !== ticketSyncFingerprint(ticket)) ticket.inboxRevision = nextRevision();
+  }
+  const deleted = Array.isArray(state.inboxDeleted) ? state.inboxDeleted : [];
+  for (const id of before.keys()) {
+    if (!afterIds.has(id)) deleted.push({ id, inboxRevision: nextRevision() });
+  }
+  state.inboxDeleted = deleted.slice(-400);
+}
+
+export function loadInboxSyncMeta() {
+  const raw = readJsonStore(FILE, DEFAULT());
+  return {
+    revision: Number(raw?.inboxRevision) || 0,
+    deleted: Array.isArray(raw?.inboxDeleted) ? raw.inboxDeleted : []
   };
 }
 
@@ -570,10 +669,14 @@ export function loadWhatsAppTickets() {
   }
   updateJsonStore(FILE, DEFAULT(), (state) => {
     const current = Array.isArray(state.tickets) ? state.tickets : [];
+    const before = new Map(current.map((ticket) => [String(ticket?.id || ''), ticketSyncFingerprint(ticket)]));
     const nextNr = ensureDailyTicketNrs(current, 'whatsapp');
     const nextRes = ensureReservierenFromStatus(nextNr.tickets);
     const nextContact = ensureErsterKontaktAt(nextRes.tickets);
-    if (nextNr.changed || nextRes.changed || nextContact.changed) state.tickets = nextContact.tickets;
+    if (nextNr.changed || nextRes.changed || nextContact.changed) {
+      state.tickets = nextContact.tickets;
+      stampInboxSync(state, before);
+    }
   });
   invalidateWhatsAppTicketsCache();
   const fresh = readJsonStore(FILE, DEFAULT()).tickets || [];
@@ -587,7 +690,10 @@ export function loadWhatsAppTickets() {
 export async function mutateWhatsAppTickets(updater) {
   const result = await updateJsonStore(FILE, DEFAULT(), (state) => {
     if (!Array.isArray(state.tickets)) state.tickets = [];
-    return updater(state);
+    const before = new Map(state.tickets.map((ticket) => [String(ticket?.id || ''), ticketSyncFingerprint(ticket)]));
+    const value = updater(state);
+    stampInboxSync(state, before);
+    return value;
   });
   invalidateWhatsAppTicketsCache();
   return result;

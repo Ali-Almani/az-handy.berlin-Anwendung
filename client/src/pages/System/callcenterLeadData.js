@@ -244,10 +244,17 @@ export function mergeWhatsAppTickets(local, remote, { fullList = false } = {}) {
         messages
       }));
     }
+    const incoming = withMessageTranslations(prev.messages, hydrated.messages);
+    const partial = Boolean(raw?.messagesPartial);
+    const incomingIds = new Set(incoming.map((message) => message?.id).filter(Boolean));
+    const older = partial
+      ? (prev.messages || []).filter((message) => message?.id && !incomingIds.has(message.id) && !isPendingOutgoingMessage(message))
+      : [];
     return withPendingOutgoingMessages(prev, preserveOpenTicketEdits(prev, {
       ...hydrated,
       messagesLite: false,
-      messages: withMessageTranslations(prev.messages, hydrated.messages)
+      messagesPartial: partial,
+      messages: partial ? [...older, ...incoming] : incoming
     }));
   })];
 }
@@ -853,6 +860,24 @@ export function templateFieldMatchingDraft(draft, config) {
 }
 
 export const LEAD_STORAGE_KEY = 'az-callcenter-inbox-v4';
+export const LEAD_REVISION_KEY = 'az-callcenter-inbox-rev-v1';
+
+export function loadInboxRevision() {
+  try {
+    return Math.max(0, parseInt(localStorage.getItem(LEAD_REVISION_KEY), 10) || 0);
+  } catch {
+    return 0;
+  }
+}
+
+export function saveInboxRevision(revision) {
+  try {
+    const value = Math.max(0, parseInt(revision, 10) || 0);
+    if (value) localStorage.setItem(LEAD_REVISION_KEY, String(value));
+  } catch {
+    /* Quota / privater Modus */
+  }
+}
 export const INBOX_NOTE_STORAGE_KEY = 'az-callcenter-inbox-notiz';
 
 const STATUS_ALIASES = {
