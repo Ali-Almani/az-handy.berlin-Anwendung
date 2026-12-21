@@ -107,8 +107,7 @@ import {
   shopOptionsForTicketing,
   questionDropdownOptions,
   LEAD_ANGEBOT_OPTIONS,
-  LEAD_O2_OPTIONS,
-  isStadtFilterOption
+  LEAD_O2_OPTIONS
 } from './callcenterLeadData';
 import './System.scss';
 
@@ -271,6 +270,14 @@ function entryFilialeValue(entry) {
   return String(entry?.filiale || entry?.shop || '').trim();
 }
 
+const STADT_FILTER_OPTIONS = ['Berlin', 'Außerhalb Berlin'];
+
+function ticketStadtBucket(entry) {
+  const stadt = String(entry?.stadt || '').trim();
+  if (!stadt) return '';
+  return stadt.toLowerCase() === 'berlin' ? 'Berlin' : 'Außerhalb Berlin';
+}
+
 function compareOffenByDatumNewest(a, b) {
   const ad = String(a?.datum || '').trim().slice(0, 10);
   const bd = String(b?.datum || '').trim().slice(0, 10);
@@ -329,7 +336,7 @@ function matchesOffenFilter(entry, filter) {
   if (filter.datum && String(entry?.datum || '').slice(0, 10) !== filter.datum) return false;
   if (filter.filiale && entryFilialeValue(entry) !== filter.filiale) return false;
   if (filter.o2Kunde && String(entry?.o2Kunde || '').trim() !== filter.o2Kunde) return false;
-  if (filter.stadt && String(entry?.stadt || '').trim() !== filter.stadt) return false;
+  if (filter.stadt && ticketStadtBucket(entry) !== filter.stadt) return false;
   if (filter.typ && String(entry?.angebot || '').trim() !== filter.typ) return false;
   if (filter.priority && normalizeTicketPriority(entry?.priority) !== filter.priority) return false;
   if (filter.reservieren && displayTicketReservieren(entry) !== filter.reservieren) return false;
@@ -351,7 +358,7 @@ function ticketFacetCounts(list, filter) {
   return {
     filiale: make('filiale', entryFilialeValue),
     o2Kunde: make('o2Kunde', (entry) => String(entry?.o2Kunde || '').trim()),
-    stadt: make('stadt', (entry) => String(entry?.stadt || '').trim()),
+    stadt: make('stadt', ticketStadtBucket),
     typ: make('typ', (entry) => String(entry?.angebot || '').trim()),
     priority: make('priority', (entry) => normalizeTicketPriority(entry?.priority)),
     reservieren: make('reservieren', displayTicketReservieren),
@@ -653,16 +660,8 @@ const System = () => {
     return uniqueFilterValues([...fromConfig, ...fromTickets]);
   }, [questionConfig, archivEntriesAll]);
 
-  const offenStadtOptions = useMemo(() => {
-    const fromConfig = questionDropdownOptions('stadt', questionConfig) || [];
-    const fromTickets = offenEntriesAll.map((entry) => entry?.stadt);
-    return uniqueFilterValues([...fromConfig, ...fromTickets]).filter(isStadtFilterOption);
-  }, [questionConfig, offenEntriesAll]);
-  const archivStadtOptions = useMemo(() => {
-    const fromConfig = questionDropdownOptions('stadt', questionConfig) || [];
-    const fromTickets = archivEntriesAll.map((entry) => entry?.stadt);
-    return uniqueFilterValues([...fromConfig, ...fromTickets]).filter(isStadtFilterOption);
-  }, [questionConfig, archivEntriesAll]);
+  const offenStadtOptions = STADT_FILTER_OPTIONS;
+  const archivStadtOptions = STADT_FILTER_OPTIONS;
 
   const berlinFilialeOptions = useMemo(
     () => ticketFilialeFilterOptions(leadBerlinEntries, filialeOptions),
@@ -681,11 +680,7 @@ const System = () => {
     const fromTickets = leadBerlinEntries.map((entry) => entry?.o2Kunde);
     return uniqueFilterValues([...fromConfig, ...fromTickets]);
   }, [questionConfig, leadBerlinEntries]);
-  const berlinStadtOptions = useMemo(() => {
-    const fromConfig = questionDropdownOptions('stadt', questionConfig) || [];
-    const fromTickets = leadBerlinEntries.map((entry) => entry?.stadt);
-    return uniqueFilterValues([...fromConfig, ...fromTickets]).filter(isStadtFilterOption);
-  }, [questionConfig, leadBerlinEntries]);
+  const berlinStadtOptions = STADT_FILTER_OPTIONS;
 
   const offenCount = offenEntriesAll.length;
   const offenVisibleCount = listTab === 'offen' ? filteredEntries.length : offenCount;
