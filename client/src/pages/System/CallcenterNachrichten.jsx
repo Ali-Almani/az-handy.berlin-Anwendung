@@ -1906,6 +1906,7 @@ const CallcenterNachrichten = ({
       sendBusyRef.current = false;
     }, 0);
     const ticketId = active.id;
+    const beforeCount = Number(active.messageCount || active.messages?.length || 0);
     const snapshot = {
       draft: body,
       pendingImages: pendingImages.slice(),
@@ -1985,7 +1986,27 @@ const CallcenterNachrichten = ({
             [{ ...ticket, liveWhatsApp: true, messagesLite: false }]
           ));
         }
-      })().catch((err) => {
+      })().catch(async (err) => {
+        let recovered = false;
+        try {
+          const res = await getWhatsAppTicketApi(ticketId);
+          const saved = res?.ticket;
+          const sentCount = Number(saved?.messageCount || saved?.messages?.length || 0);
+          if (saved && sentCount > beforeCount) {
+            recovered = true;
+            onTicketsChange?.((prev) => mergeWhatsAppTickets(
+              prev.map((t) => (
+                t.id === ticketId
+                  ? { ...t, messages: (t.messages || []).filter((m) => m.id !== optimisticId) }
+                  : t
+              )),
+              [{ ...saved, liveWhatsApp: true, messagesLite: false }]
+            ));
+          }
+        } catch {
+          /* Chat bleibt ohne die neue Nachricht */
+        }
+        if (recovered) return;
         pushOptimistic((t) => ({
           ...t,
           messages: (t.messages || []).filter((m) => m.id !== optimisticId)

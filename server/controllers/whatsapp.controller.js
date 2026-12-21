@@ -527,13 +527,24 @@ export async function sendWhatsAppTicketMessage(req, res) {
     if (!sent.length) {
       return res.status(400).json({ success: false, message: 'Nichts zu senden.' });
     }
-    let next = ticket;
-    for (const part of sent) {
-      const message = { ...part, authorName };
-      const state = await appendOutgoingMessage(ticket.id, message, { mitarbeiterName: authorName });
-      next = findTicketInState(state, ticket.id) || next;
+    let next = {
+      ...ticket,
+      messages: [...(Array.isArray(ticket.messages) ? ticket.messages : []), ...sent]
+    };
+    try {
+      for (const part of sent) {
+        const message = { ...part, authorName };
+        const state = await appendOutgoingMessage(ticket.id, message, { mitarbeiterName: authorName });
+        next = findTicketInState(state, ticket.id) || next;
+      }
+    } catch (saveErr) {
+      console.warn('[whatsapp] send-save', saveErr?.message || saveErr);
     }
-    emitInboxTicket(req.app.get('io'), next);
+    try {
+      emitInboxTicket(req.app.get('io'), next);
+    } catch (emitErr) {
+      console.warn('[whatsapp] send-emit', emitErr?.message || emitErr);
+    }
     return res.json({ success: true, ticket: ticketSendPayload(next) });
   } catch (err) {
     console.warn('[whatsapp] send', err?.detail || err?.message || err);
@@ -566,9 +577,21 @@ export async function sendWhatsAppTicketMedia(req, res) {
       text
     });
     const message = { ...part, authorName };
-    const state = await appendOutgoingMessage(ticket.id, message, { mitarbeiterName: authorName });
-    const next = findTicketInState(state, ticket.id) || findWhatsAppTicket(ticket.id);
-    emitInboxTicket(req.app.get('io'), next);
+    let next = {
+      ...ticket,
+      messages: [...(Array.isArray(ticket.messages) ? ticket.messages : []), message]
+    };
+    try {
+      const state = await appendOutgoingMessage(ticket.id, message, { mitarbeiterName: authorName });
+      next = findTicketInState(state, ticket.id) || findWhatsAppTicket(ticket.id) || next;
+    } catch (saveErr) {
+      console.warn('[whatsapp] send-save', saveErr?.message || saveErr);
+    }
+    try {
+      emitInboxTicket(req.app.get('io'), next);
+    } catch (emitErr) {
+      console.warn('[whatsapp] send-emit', emitErr?.message || emitErr);
+    }
     return res.json({ success: true, ticket: ticketSendPayload(next) });
   } catch (err) {
     return res.status(err?.status === 400 ? 400 : 502).json({
