@@ -222,6 +222,7 @@ function emptyTicket(waId, name, at, existingTickets = []) {
     statusGeaendertDatum: '',
     statusGeaendertZeit: '',
     geoeffnetAt: '',
+    ersterKontaktAt: at,
     lastOpenedAt: '',
     dokumente: [],
     dokumenteHidden: [],
@@ -258,6 +259,7 @@ export async function createManualInboxTicket({ authorName = '' } = {}) {
       sprache: '',
       shop: '',
       geoeffnetAt: at,
+      ersterKontaktAt: at,
       lastOpenedAt: at,
       shopMitarbeiter: name,
       shopMitarbeiterNames: name ? [name] : [],
@@ -505,6 +507,39 @@ function isOffenLikeTicketStatus(value) {
   return false;
 }
 
+function validIsoTime(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return '';
+  return Number.isNaN(Date.parse(raw)) ? '' : raw;
+}
+
+function firstCustomerContactAt(ticket) {
+  const stored = validIsoTime(ticket?.ersterKontaktAt);
+  if (stored) return stored;
+  const messages = Array.isArray(ticket?.messages) ? ticket.messages : [];
+  const first = messages.find((message) => message?.from === 'customer' && validIsoTime(message?.at));
+  return validIsoTime(first?.at) || validIsoTime(ticket?.createdAt);
+}
+
+/** Erster Kundenkontakt bleibt gespeichert, auch wenn die Tabelle die Öffnungszeit zeigt. */
+function ensureErsterKontaktAt(tickets) {
+  let changed = false;
+  const next = (Array.isArray(tickets) ? tickets : []).map((ticket) => {
+    if (!ticket || typeof ticket !== 'object') return ticket;
+    const stored = validIsoTime(ticket.ersterKontaktAt);
+    if (stored) {
+      if (ticket.ersterKontaktAt === stored) return ticket;
+      changed = true;
+      return { ...ticket, ersterKontaktAt: stored };
+    }
+    const contactAt = firstCustomerContactAt(ticket);
+    if (!contactAt) return ticket;
+    changed = true;
+    return { ...ticket, ersterKontaktAt: contactAt };
+  });
+  return { tickets: next, changed };
+}
+
 /** Alle Tickets mit Status ≠ Offen bekommen Reservieren = Reserviert. */
 function ensureReservierenFromStatus(tickets) {
   let changed = false;
@@ -529,19 +564,23 @@ export function loadWhatsAppTickets() {
   const tickets = Array.isArray(raw?.tickets) ? raw.tickets : [];
   const ensuredNr = ensureDailyTicketNrs(tickets, 'whatsapp');
   const ensuredRes = ensureReservierenFromStatus(ensuredNr.tickets);
-  if (!ensuredNr.changed && !ensuredRes.changed) {
-    return cacheWhatsAppTickets(ensuredRes.tickets);
+  const ensuredContact = ensureErsterKontaktAt(ensuredRes.tickets);
+  if (!ensuredNr.changed && !ensuredRes.changed && !ensuredContact.changed) {
+    return cacheWhatsAppTickets(ensuredContact.tickets);
   }
   updateJsonStore(FILE, DEFAULT(), (state) => {
     const current = Array.isArray(state.tickets) ? state.tickets : [];
     const nextNr = ensureDailyTicketNrs(current, 'whatsapp');
     const nextRes = ensureReservierenFromStatus(nextNr.tickets);
-    if (nextNr.changed || nextRes.changed) state.tickets = nextRes.tickets;
+    const nextContact = ensureErsterKontaktAt(nextRes.tickets);
+    if (nextNr.changed || nextRes.changed || nextContact.changed) state.tickets = nextContact.tickets;
   });
   invalidateWhatsAppTicketsCache();
   const fresh = readJsonStore(FILE, DEFAULT()).tickets || [];
   return cacheWhatsAppTickets(
-    ensureReservierenFromStatus(ensureDailyTicketNrs(fresh, 'whatsapp').tickets).tickets
+    ensureErsterKontaktAt(
+      ensureReservierenFromStatus(ensureDailyTicketNrs(fresh, 'whatsapp').tickets).tickets
+    ).tickets
   );
 }
 
@@ -709,6 +748,11 @@ export async function patchWhatsAppTicket(ticketId, patch) {
           if (name && !names.includes(name)) names.push(name);
         }
         ticket[key] = names;
+        continue;
+      }
+      if (key === 'geoeffnetAt') {
+        const incoming = String(patch[key] ?? '').trim().slice(0, 40);
+        if (!validIsoTime(ticket.geoeffnetAt) && validIsoTime(incoming)) ticket.geoeffnetAt = incoming;
         continue;
       }
       if (key === 'shop1' || key === 'shop2') {

@@ -73,6 +73,7 @@ import {
   isLeadInNeu,
   isManualLeadTicket,
   leadToNeuEntry,
+  ticketOpenedAt,
   isLiveWhatsAppTicket,
   ticketHasCustomerNachricht,
   createManualLeadTicket,
@@ -274,9 +275,22 @@ function compareOffenByDatumNewest(a, b) {
   if (!ad && bd) return 1;
   if (ad && !bd) return -1;
   if (ad !== bd) return bd.localeCompare(ad);
-  const at = Date.parse(a?.createdAt || '') || 0;
-  const bt = Date.parse(b?.createdAt || '') || 0;
+  const at = Date.parse(a?.geoeffnetAt || a?.createdAt || '') || 0;
+  const bt = Date.parse(b?.geoeffnetAt || b?.createdAt || '') || 0;
   return bt - at;
+}
+
+function withOpenedTicketStamp(entry) {
+  if (entry?.source !== 'lead') return entry;
+  const openedAt = String(entry?.geoeffnetAt || ticketOpenedAt(entry) || '').trim();
+  const parsed = Date.parse(openedAt);
+  const valid = Boolean(openedAt) && Number.isFinite(parsed);
+  return {
+    ...entry,
+    openedStamp: true,
+    geoeffnetAt: valid ? openedAt : '',
+    datum: valid ? berlinCalendarDate(new Date(parsed)) : ''
+  };
 }
 
 function entryTicketStatus(entry) {
@@ -520,11 +534,11 @@ const System = () => {
   );
 
   const leadOffenEntries = useMemo(
-    () => leadTickets.filter(isLeadInNeu).map(leadToNeuEntry),
+    () => leadTickets.filter(isLeadInNeu).map(leadToNeuEntry).map(withOpenedTicketStamp),
     [leadTickets]
   );
   const leadBerlinEntries = useMemo(
-    () => leadTickets.filter(isBerlinRueckrufTicket).map(leadToNeuEntry),
+    () => leadTickets.filter(isBerlinRueckrufTicket).map(leadToNeuEntry).map(withOpenedTicketStamp),
     [leadTickets]
   );
   const leadArchivEntries = useMemo(

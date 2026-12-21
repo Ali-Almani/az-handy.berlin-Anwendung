@@ -209,7 +209,7 @@ export default function VorvertragEntryCard({
         {displayTicketId(entry) || '—'}
       </td>
       <td className="vorvertrag-ticket-row__datum">{formatDatum(entry?.datum)}</td>
-      <td className="vorvertrag-ticket-row__zeit">{formatGeoeffnetZeit(entry?.createdAt)}</td>
+      <td className="vorvertrag-ticket-row__zeit">{formatGeoeffnetZeit(entry?.openedStamp ? entry?.geoeffnetAt : entry?.createdAt)}</td>
       <td className="vorvertrag-ticket-row__typ" title={lead ? (entry?.angebot || 'Nachricht') : ''}>
         {lead ? (
           <MetaChip accent>{entry?.angebot || 'Nachricht'}</MetaChip>

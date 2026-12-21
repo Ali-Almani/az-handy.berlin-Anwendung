@@ -1967,6 +1967,32 @@ export function firstCustomerMessageAt(ticket) {
   return validIsoTime(first?.at) || validIsoTime(ticket?.createdAt);
 }
 
+export function ticketOpenedAt(ticket) {
+  const stored = validIsoTime(ticket?.geoeffnetAt);
+  if (stored) return stored;
+  const log = Array.isArray(ticket?.editLog) ? ticket.editLog : [];
+  let oldest = '';
+  let oldestMs = Infinity;
+  for (const item of log) {
+    const stamp = validIsoTime(item?.timestamp);
+    const ms = Date.parse(stamp);
+    if (!stamp || !Number.isFinite(ms) || ms >= oldestMs) continue;
+    oldest = stamp;
+    oldestMs = ms;
+  }
+  if (oldest) return oldest;
+  const messages = Array.isArray(ticket?.messages) ? ticket.messages : [];
+  const agent = messages.find((message) => (
+    message?.from === 'agent'
+    && message?.auto !== 'welcome'
+    && message?.auto !== 'followup'
+    && validIsoTime(message?.at)
+  ));
+  if (agent) return validIsoTime(agent.at);
+  if (isManualLeadTicket(ticket)) return validIsoTime(ticket?.createdAt);
+  return '';
+}
+
 export function firstStaffOpenAt(ticket) {
   const stored = validIsoTime(ticket?.geoeffnetAt);
   if (stored) return stored;
@@ -2169,6 +2195,7 @@ export function createManualLeadTicket({ tickets = [], agentName = '', now = new
     handle: '',
     unread: false,
     createdAt,
+    ersterKontaktAt: createdAt,
     geoeffnetAt: createdAt,
     lastOpenedAt: createdAt,
     messages: [],
@@ -2306,6 +2333,8 @@ export function leadToNeuEntry(lead) {
     kundeNachname: '',
     datum: lead.terminDatum || String(lead.createdAt || '').slice(0, 10),
     createdAt: lead.createdAt || (Array.isArray(lead.messages) ? lead.messages[0]?.at : '') || '',
+    ersterKontaktAt: String(lead?.ersterKontaktAt || lead?.createdAt || '').trim(),
+    geoeffnetAt: ticketOpenedAt(lead),
     ticketStatus: migrateLeadTicketStatus(lead.ticketStatus),
     priority: normalizeTicketPriority(lead.priority),
     sprache: leadSprache(lead.sprache),
@@ -2347,6 +2376,7 @@ function hydrateLeadTicket(t) {
     shopMitarbeiterNames: storedShopMitarbeiterNames(t),
     mocKn: String(t?.mocKn || '').trim(),
     geoeffnetAt: String(t?.geoeffnetAt || '').trim(),
+    ersterKontaktAt: String(t?.ersterKontaktAt || '').trim(),
     lastOpenedAt: String(t?.lastOpenedAt || '').trim(),
     dokumente: sanitizeTicketDokumente(t?.dokumente)
       .filter((item) => !isDokumentHidden(item, t?.dokumenteHidden)),
