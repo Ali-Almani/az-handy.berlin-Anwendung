@@ -901,6 +901,22 @@
   }
 }
 
+.system-offen-filters--reservieren {
+  grid-template-columns:
+    minmax(6.4rem, 0.82fr)
+    repeat(4, minmax(0, 1fr))
+    minmax(4rem, 0.56fr)
+    minmax(5.1rem, 0.74fr)
+    repeat(3, minmax(0, 1fr));
+
+  @media (max-width: $breakpoint-md) {
+    .system-offen-filter--priority,
+    .system-offen-filter--priority .form-input {
+      width: 5.1rem;
+    }
+  }
+}
+
 .system-offen-toolbar {
   display: flex;
   flex-wrap: wrap;

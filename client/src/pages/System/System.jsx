@@ -100,6 +100,7 @@ import {
   displayTicketReservieren,
   normalizeReservieren,
   RESERVIEREN_RESERVIERT,
+  RESERVIEREN_FREI,
   displayTicketId,
   bringTicketToFront,
   compareOffenEntries,
@@ -260,6 +261,7 @@ const EMPTY_OFFEN_FILTER = {
   stadt: '',
   typ: '',
   priority: '',
+  reservieren: '',
   sprache: '',
   status: '',
   bearbeiter: ''
@@ -330,6 +332,7 @@ function matchesOffenFilter(entry, filter) {
   if (filter.stadt && String(entry?.stadt || '').trim() !== filter.stadt) return false;
   if (filter.typ && String(entry?.angebot || '').trim() !== filter.typ) return false;
   if (filter.priority && normalizeTicketPriority(entry?.priority) !== filter.priority) return false;
+  if (filter.reservieren && displayTicketReservieren(entry) !== filter.reservieren) return false;
   if (filter.sprache && normalizeTicketLanguage(entry?.sprache) !== filter.sprache) return false;
   if (filter.status && entryTicketStatus(entry) !== filter.status) return false;
   if (filter.bearbeiter && !collectShopMitarbeiterNames(entry).includes(filter.bearbeiter)) return false;
@@ -351,6 +354,7 @@ function ticketFacetCounts(list, filter) {
     stadt: make('stadt', (entry) => String(entry?.stadt || '').trim()),
     typ: make('typ', (entry) => String(entry?.angebot || '').trim()),
     priority: make('priority', (entry) => normalizeTicketPriority(entry?.priority)),
+    reservieren: make('reservieren', displayTicketReservieren),
     sprache: make('sprache', (entry) => normalizeTicketLanguage(entry?.sprache)),
     status: make('status', entryTicketStatus),
     bearbeiter: make('bearbeiter', collectShopMitarbeiterNames)
@@ -392,13 +396,14 @@ function TicketListBar({
   typOptions,
   statusOptions,
   bearbeiterOptions,
-  facetCounts
+  facetCounts,
+  showReservieren = false
 }) {
   const setField = (key) => (ev) => onFilterChange((prev) => ({ ...prev, [key]: ev.target.value }));
   const active = ticketFilterActive(filter, search);
   const fid = (name) => `${idPrefix}-${name}`;
-  const renderSelect = (name, label, value, options, counts) => (
-    <label htmlFor={fid(name)} className={value ? 'is-set' : undefined}>
+  const renderSelect = (name, label, value, options, counts, className = '') => (
+    <label htmlFor={fid(name)} className={[className, value ? 'is-set' : ''].filter(Boolean).join(' ') || undefined}>
       {label}
       <select
         id={fid(name)}
@@ -440,7 +445,7 @@ function TicketListBar({
           />
         </label>
       </div>
-      <div className="system-offen-filters" aria-label={filtersAriaLabel}>
+      <div className={`system-offen-filters${showReservieren ? ' system-offen-filters--reservieren' : ''}`} aria-label={filtersAriaLabel}>
         <label htmlFor={fid('datum')} className={filter.datum ? 'is-set' : undefined}>
           Datum
           <input
@@ -455,7 +460,16 @@ function TicketListBar({
         {renderSelect('o2Kunde', 'O2 Kunde', filter.o2Kunde, o2Options, facetCounts.o2Kunde)}
         {renderSelect('stadt', 'Stadt', filter.stadt, stadtOptions, facetCounts.stadt)}
         {renderSelect('typ', 'Angebot', filter.typ, typOptions, facetCounts.typ)}
-        {renderSelect('priority', 'Priorität', filter.priority, TICKET_PRIORITY_OPTIONS, facetCounts.priority)}
+        {renderSelect('priority', 'Priorität', filter.priority, TICKET_PRIORITY_OPTIONS, facetCounts.priority, 'system-offen-filter--priority')}
+        {showReservieren
+          ? renderSelect(
+            'reservieren',
+            'Reservieren',
+            filter.reservieren,
+            [RESERVIEREN_RESERVIERT, RESERVIEREN_FREI],
+            facetCounts.reservieren
+          )
+          : null}
         {renderSelect('sprache', 'Sprache', filter.sprache, TICKET_LANGUAGE_OPTIONS, facetCounts.sprache)}
         {renderSelect('status', 'Status', filter.status, statusOptions, facetCounts.status)}
         {renderSelect('bearbeiter', 'Bearbeiter', filter.bearbeiter, bearbeiterOptions, facetCounts.bearbeiter)}
@@ -1900,6 +1914,7 @@ const System = () => {
             statusOptions={offenStatusOptions}
             bearbeiterOptions={offenBearbeiterOptions}
             facetCounts={offenFacetCounts}
+            showReservieren
             createAction={
               isMnpSection || isVorvertragSection ? (
                 <button
@@ -1948,6 +1963,7 @@ const System = () => {
             statusOptions={offenStatusOptions}
             bearbeiterOptions={berlinBearbeiterOptions}
             facetCounts={berlinFacetCounts}
+            showReservieren
           />
         ) : null}
         {listTab === 'archiv' ? (
