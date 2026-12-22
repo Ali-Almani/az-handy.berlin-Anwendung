@@ -1682,7 +1682,7 @@ const System = () => {
         ) : null}
       </div>
 
-      {isLeadSection && listTab !== 'nachrichten' && listTab !== 'offen' && listTab !== 'archiv' ? (
+      {isLeadSection && listTab !== 'nachrichten' && listTab !== 'offen' && listTab !== 'archiv' && listTab !== BERLIN_RUECKRUF_TAB ? (
         <div className="system-section-bar">
           <TicketingSectionMenu {...sectionMenuProps} />
         </div>
