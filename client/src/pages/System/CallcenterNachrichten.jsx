@@ -2305,7 +2305,7 @@ const CallcenterNachrichten = ({
                   type="button"
                   role="tab"
                   aria-selected={false}
-                  className="sz-read-tab sz-read-tab--phone"
+                  className="sz-read-tab sz-read-tab--phone sz-read-tab--section"
                   onClick={() => onOpenArchiv?.()}
                 >
                   Archiv
