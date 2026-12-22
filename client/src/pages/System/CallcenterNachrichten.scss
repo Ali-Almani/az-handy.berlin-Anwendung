@@ -31,6 +31,12 @@
   }
 }
 
+@media (min-width: $breakpoint-md + 1px) and (max-width: $breakpoint-xl - 1px) {
+  .sz-read-tab.sz-read-tab--phone.sz-read-tab--section {
+    display: none;
+  }
+}
+
 @media (min-width: $breakpoint-xl) {
   .sz-layout--with-questions {
     grid-template-columns: minmax(16rem, 0.9fr) minmax(0, 1.7fr) minmax(14.5rem, 0.78fr);
