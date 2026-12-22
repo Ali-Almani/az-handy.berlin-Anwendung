@@ -1,24 +1,12 @@
 import api from './api';
 
-export const listWhatsAppTicketsApi = async (since) => {
-  const revision = Number(since) || 0;
-  const res = await api.get('/whatsapp/tickets', {
-    params: revision > 0 ? { since: revision } : undefined
-  });
+export const listWhatsAppTicketsApi = async () => {
+  const res = await api.get('/whatsapp/tickets');
   return res.data;
 };
 
 export const getWhatsAppTicketApi = async (ticketId) => {
-  const res = await api.get(`/whatsapp/tickets/${encodeURIComponent(ticketId)}`, {
-    params: { messages: 'tail', limit: 40 }
-  });
-  return res.data;
-};
-
-export const getWhatsAppTicketMessagesApi = async (ticketId, before) => {
-  const res = await api.get(`/whatsapp/tickets/${encodeURIComponent(ticketId)}/messages`, {
-    params: { before, limit: 40 }
-  });
+  const res = await api.get(`/whatsapp/tickets/${encodeURIComponent(ticketId)}`);
   return res.data;
 };
 

@@ -75,7 +75,6 @@ import {
   deleteWhatsAppMessageApi,
   deleteWhatsAppTicketApi,
   getWhatsAppTicketApi,
-  getWhatsAppTicketMessagesApi,
   patchWhatsAppTicketApi,
   sendWhatsAppMediaFileApi,
   sendWhatsAppMessageApi
@@ -126,12 +125,6 @@ function publicMediaSrc(src) {
   const prefix = '/uploads/whatsapp/';
   if (s.startsWith(prefix)) return `/api/whatsapp/files/${s.slice(prefix.length)}`;
   return s;
-}
-
-function thumbMediaSrc(src) {
-  const full = publicMediaSrc(src);
-  if (!full.startsWith('/api/whatsapp/files/')) return full;
-  return `${full}${full.includes('?') ? '&' : '?'}thumb=1`;
 }
 
 function messageImages(message) {
@@ -1078,25 +1071,8 @@ const CallcenterNachrichten = ({
 
   useEffect(() => {
     if (!canSeeAnweisung || canWriteAnweisung) return undefined;
-    let timer = 0;
-    const schedule = () => {
-      window.clearTimeout(timer);
-      const socket = getSocket();
-      const wait = socket?.connected ? 30000 : 8000;
-      timer = window.setTimeout(() => {
-        if (!document.hidden) loadAnweisung();
-        schedule();
-      }, wait);
-    };
-    const onVisible = () => {
-      if (!document.hidden) loadAnweisung();
-    };
-    schedule();
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
+    const id = window.setInterval(loadAnweisung, 8000);
+    return () => window.clearInterval(id);
   }, [canSeeAnweisung, canWriteAnweisung, loadAnweisung]);
 
   useEffect(() => {
@@ -1179,56 +1155,10 @@ const CallcenterNachrichten = ({
     setChipEditing(false);
   }, [canEditFragen]);
 
-  const stickThreadBottom = useRef(true);
-  const olderScrollHeight = useRef(0);
-  const [olderBusy, setOlderBusy] = useState(false);
-  const olderBusyRef = useRef(false);
-
   useEffect(() => {
-    stickThreadBottom.current = true;
-    olderScrollHeight.current = 0;
-  }, [active?.id]);
-
-  useEffect(() => {
-    const thread = threadRef.current;
-    if (!thread) return;
-    if (olderScrollHeight.current) {
-      thread.scrollTop = thread.scrollHeight - olderScrollHeight.current;
-      olderScrollHeight.current = 0;
-      return;
-    }
-    if (stickThreadBottom.current) thread.scrollTop = thread.scrollHeight;
+    if (!threadRef.current) return;
+    threadRef.current.scrollTop = threadRef.current.scrollHeight;
   }, [active?.id, active?.messages?.length, agentTyping, customerTyping]);
-
-  const loadOlderMessages = async () => {
-    if (!activeId || olderBusyRef.current || !active?.messagesPartial) return;
-    olderBusyRef.current = true;
-    const firstId = (active.messages || []).find((message) => message?.id && !message.pending)?.id;
-    if (!firstId) return;
-    setOlderBusy(true);
-    const thread = threadRef.current;
-    olderScrollHeight.current = thread ? thread.scrollHeight : 0;
-    stickThreadBottom.current = false;
-    try {
-      const res = await getWhatsAppTicketMessagesApi(activeId, firstId);
-      const older = Array.isArray(res?.messages) ? res.messages : [];
-      onTicketsChange?.((prev) => prev.map((ticket) => {
-        if (ticket.id !== activeId) return ticket;
-        const seen = new Set((ticket.messages || []).map((message) => message.id));
-        const extra = older.filter((message) => message?.id && !seen.has(message.id));
-        return {
-          ...ticket,
-          messages: [...extra, ...(ticket.messages || [])],
-          messagesPartial: Boolean(res?.hasOlder)
-        };
-      }));
-    } catch {
-      olderScrollHeight.current = 0;
-    } finally {
-      olderBusyRef.current = false;
-      setOlderBusy(false);
-    }
-  };
 
   const emptyChannelCounts = () => {
     const counts = {
@@ -1906,7 +1836,6 @@ const CallcenterNachrichten = ({
       sendBusyRef.current = false;
     }, 0);
     const ticketId = active.id;
-    const beforeCount = Number(active.messageCount || active.messages?.length || 0);
     const snapshot = {
       draft: body,
       pendingImages: pendingImages.slice(),
@@ -1977,36 +1906,16 @@ const CallcenterNachrichten = ({
           if (data?.ticket) ticket = data.ticket;
         }
         if (ticket) {
-          onTicketsChange?.((prev) => mergeWhatsAppTickets(
-            prev.map((t) => (
-              t.id === ticket.id
-                ? { ...t, messages: (t.messages || []).filter((m) => m.id !== optimisticId) }
-                : t
-            )),
-            [{ ...ticket, liveWhatsApp: true, messagesLite: false }]
-          ));
+          onTicketsChange?.((prev) => prev.map((t) => {
+            if (t.id !== ticket.id) return t;
+            const withoutThis = {
+              ...t,
+              messages: (t.messages || []).filter((m) => m.id !== optimisticId)
+            };
+            return withPendingOutgoingMessages(withoutThis, { ...ticket, liveWhatsApp: true });
+          }));
         }
-      })().catch(async (err) => {
-        let recovered = false;
-        try {
-          const res = await getWhatsAppTicketApi(ticketId);
-          const saved = res?.ticket;
-          const sentCount = Number(saved?.messageCount || saved?.messages?.length || 0);
-          if (saved && sentCount > beforeCount) {
-            recovered = true;
-            onTicketsChange?.((prev) => mergeWhatsAppTickets(
-              prev.map((t) => (
-                t.id === ticketId
-                  ? { ...t, messages: (t.messages || []).filter((m) => m.id !== optimisticId) }
-                  : t
-              )),
-              [{ ...saved, liveWhatsApp: true, messagesLite: false }]
-            ));
-          }
-        } catch {
-          /* Chat bleibt ohne die neue Nachricht */
-        }
-        if (recovered) return;
+      })().catch((err) => {
         pushOptimistic((t) => ({
           ...t,
           messages: (t.messages || []).filter((m) => m.id !== optimisticId)
@@ -2814,20 +2723,7 @@ const CallcenterNachrichten = ({
                 </div>
               ) : (
               <>
-              <div
-                className="sz-thread"
-                ref={threadRef}
-                onScroll={(ev) => {
-                  const thread = ev.currentTarget;
-                  stickThreadBottom.current = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
-                  if (thread.scrollTop < 48) loadOlderMessages();
-                }}
-              >
-                {active.messagesPartial ? (
-                  <button type="button" className="sz-thread-older" onClick={loadOlderMessages} disabled={olderBusy}>
-                    {olderBusy ? 'Laden…' : 'Ältere Nachrichten'}
-                  </button>
-                ) : null}
+              <div className="sz-thread" ref={threadRef}>
                 {(active.messages || []).map((m) => (
                   <div key={m.id} className={`sz-bubble sz-bubble--${m.from}${m.pending ? ' sz-bubble--pending' : ''}`}>
                     {m.auto === 'welcome' ? null : (
@@ -2844,7 +2740,7 @@ const CallcenterNachrichten = ({
                             className="sz-bubble-image"
                             onClick={() => setLightboxSrc(img.src)}
                           >
-                            <img src={thumbMediaSrc(img.src)} alt="" loading="lazy" decoding="async" />
+                            <img src={img.src} alt="" />
                           </button>
                         ))}
                       </div>

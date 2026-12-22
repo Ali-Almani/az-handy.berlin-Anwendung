@@ -7,7 +7,6 @@ import {
   serveWhatsAppFile,
   listWhatsAppTickets,
   getWhatsAppTicketHandler,
-  getWhatsAppTicketMessagesHandler,
   createManualTicketHandler,
   sendWhatsAppTicketMessage,
   sendWhatsAppTicketMedia,
@@ -58,7 +57,6 @@ router.use(authenticateToken);
 router.get('/tickets', listWhatsAppTickets);
 router.post('/tickets', createManualTicketHandler);
 router.get('/tickets/:id', getWhatsAppTicketHandler);
-router.get('/tickets/:id/messages', getWhatsAppTicketMessagesHandler);
 router.get('/auto-flow', getAutoQuestionFlowHandler);
 router.put('/auto-flow', saveAutoQuestionFlowHandler);
 router.get('/ticket-fields', getTicketQuestionConfigHandler);

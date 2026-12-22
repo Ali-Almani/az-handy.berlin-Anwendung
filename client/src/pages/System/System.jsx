@@ -74,8 +74,6 @@ import {
   isManualLeadTicket,
   leadToNeuEntry,
   ticketOpenedAt,
-  loadInboxRevision,
-  saveInboxRevision,
   isLiveWhatsAppTicket,
   ticketHasCustomerNachricht,
   createManualLeadTicket,
@@ -716,76 +714,23 @@ const System = () => {
     saveLeadTickets(leadTickets);
   }, [leadTickets]);
 
-  const inboxRevisionRef = useRef(loadLeadTickets().length ? loadInboxRevision() : 0);
-  const openLeadIdRef = useRef('');
-  const leadEditIdRef = useRef('');
-  openLeadIdRef.current = openLeadId;
-  leadEditIdRef.current = leadEditId;
-
   useEffect(() => {
     let on = true;
-    let timer = 0;
-    const refreshOpenTicket = (id) => {
-      if (!id) return;
-      getWhatsAppTicketApi(id)
-        .then((res) => {
-          if (!on || !res?.ticket) return;
-          setLeadTickets((prev) => mergeWhatsAppTickets(prev, [{ ...res.ticket, messagesLite: false }]));
-        })
-        .catch(() => {});
-    };
-    const applyList = (res) => {
-      if (!on || !res?.configured) return;
-      const full = res.full !== false;
-      setLeadTickets((prev) => {
-        if (full) return mergeWhatsAppTickets(prev, res.tickets || [], { fullList: true });
-        const merged = mergeWhatsAppTickets(prev, res.tickets || []);
-        const ids = Array.isArray(res.ids) ? new Set(res.ids.map((id) => String(id))) : null;
-        const removed = new Set((res.removedIds || []).map((id) => String(id)));
-        return merged.filter((ticket) => {
-          if (removed.has(String(ticket.id))) return false;
-          if (!ids) return true;
-          const fromInbox = isLiveWhatsAppTicket(ticket)
-            || Boolean(ticket.messagesLite)
-            || ticket.channel === 'whatsapp'
-            || ticket.channel === 'ticket';
-          return !fromInbox || ids.has(String(ticket.id));
-        });
-      });
-      const revision = Number(res.revision) || 0;
-      if (revision) {
-        inboxRevisionRef.current = revision;
-        saveInboxRevision(revision);
-      }
-      const openIds = [openLeadIdRef.current, leadEditIdRef.current].filter(Boolean);
-      const changed = new Set((res.tickets || []).map((ticket) => String(ticket?.id || '')));
-      openIds.forEach((id) => {
-        if (changed.has(String(id))) refreshOpenTicket(id);
-      });
+    const applyRemote = (remote) => {
+      if (!on) return;
+      setLeadTickets((prev) => mergeWhatsAppTickets(prev, remote, { fullList: true }));
     };
     const load = async () => {
-      if (document.hidden) return;
       try {
-        const res = await listWhatsAppTicketsApi(inboxRevisionRef.current);
-        applyList(res);
+        const res = await listWhatsAppTicketsApi();
+        if (!res?.configured) return;
+        applyRemote(res.tickets || []);
       } catch {
         /* Demo-Postfach bleibt */
       }
     };
-    const schedule = () => {
-      window.clearTimeout(timer);
-      const socket = getSocket();
-      const wait = socket?.connected ? 30000 : 8000;
-      timer = window.setTimeout(async () => {
-        await load();
-        if (on) schedule();
-      }, wait);
-    };
-    const onVisible = () => {
-      if (!document.hidden) load();
-    };
-    load().then(schedule);
-    document.addEventListener('visibilitychange', onVisible);
+    load();
+    const timer = window.setInterval(load, 8000);
     const socket = getSocket();
     const onInbox = (ticket) => {
       if (!ticket?.id) return;
@@ -796,36 +741,26 @@ const System = () => {
         ];
         return mergeWhatsAppTickets(prev, cloud);
       });
-      if (ticket.id === openLeadIdRef.current || ticket.id === leadEditIdRef.current) {
-        refreshOpenTicket(ticket.id);
-      }
     };
     const onDeleted = (payload) => {
       const id = payload?.id;
       if (!id) return;
       setLeadTickets((prev) => prev.filter((t) => t.id !== id));
     };
-    const onSocketReady = () => {
-      load();
-      schedule();
-    };
-    socket?.on?.('connect', onSocketReady);
-    socket?.on?.('disconnect', schedule);
+    socket?.on?.('connect', load);
     socket?.on?.('whatsapp:inbox', onInbox);
     socket?.on?.('whatsapp:deleted', onDeleted);
     return () => {
       on = false;
-      window.clearTimeout(timer);
-      document.removeEventListener('visibilitychange', onVisible);
-      socket?.off?.('connect', onSocketReady);
-      socket?.off?.('disconnect', schedule);
+      window.clearInterval(timer);
+      socket?.off?.('connect', load);
       socket?.off?.('whatsapp:inbox', onInbox);
       socket?.off?.('whatsapp:deleted', onDeleted);
     };
   }, []);
 
   const editingNeedsThread = Boolean(
-    editingLead?.id && editingLead?.messagesLite
+    editingLead?.id && editingLead?.messagesLite && isLiveWhatsAppTicket(editingLead)
   );
   useEffect(() => {
     if (!editingNeedsThread || !leadEditId) return undefined;
@@ -868,21 +803,7 @@ const System = () => {
       }
     };
     check();
-    let timer = 0;
-    const schedule = () => {
-      window.clearTimeout(timer);
-      const socket = getSocket();
-      const wait = socket?.connected ? 30000 : 8000;
-      timer = window.setTimeout(() => {
-        if (!document.hidden) check();
-        if (on) schedule();
-      }, wait);
-    };
-    schedule();
-    const onVisible = () => {
-      if (!document.hidden) check();
-    };
-    document.addEventListener('visibilitychange', onVisible);
+    const id = window.setInterval(check, 8000);
     const socket = getSocket();
     const onNew = () => {
       if (on) setAnweisungUnread(true);
@@ -890,8 +811,7 @@ const System = () => {
     socket?.on?.('ticketing:anweisung', onNew);
     return () => {
       on = false;
-      window.clearTimeout(timer);
-      document.removeEventListener('visibilitychange', onVisible);
+      window.clearInterval(id);
       socket?.off?.('ticketing:anweisung', onNew);
     };
   }, [user]);

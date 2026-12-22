@@ -9,7 +9,6 @@ import {
   whatsappPhoneNumberId,
   isTicketingWhatsAppPhone,
   loadWhatsAppTickets,
-  loadInboxSyncMeta,
   toInboxListTicket,
   createManualInboxTicket,
   upsertIncomingMessage,
@@ -45,24 +44,6 @@ import {
 } from '../utils/whatsappInboxGroups.js';
 import fs from 'fs';
 import path from 'path';
-
-function emitInboxTicket(io, ticket) {
-  if (!io || !ticket) return;
-  io.emit('whatsapp:inbox', toInboxListTicket(ticket));
-}
-
-function ticketSendPayload(ticket) {
-  if (!ticket) return ticket;
-  const all = Array.isArray(ticket.messages) ? ticket.messages : [];
-  const tail = all.slice(-40);
-  return {
-    ...ticket,
-    messages: tail,
-    messagesLite: false,
-    messagesPartial: tail.length < all.length,
-    messageCount: all.length
-  };
-}
 
 function roleText(user) {
   return String(user?.role ?? user?.get?.('role') ?? user?.dataValues?.role ?? '')
@@ -300,7 +281,7 @@ export async function receiveWhatsAppWebhook(req, io) {
           const originalId = String(item?.revoke?.original_message_id || '').trim();
           if (!originalId) continue;
           const revoked = await deleteStoredMessageById(originalId);
-          if (io) revoked.forEach((ticket) => emitInboxTicket(io, ticket));
+          if (io) revoked.forEach((ticket) => io.emit('whatsapp:inbox', ticket));
           continue;
         }
         const name = String(contact?.profile?.name || '').trim();
@@ -314,7 +295,7 @@ export async function receiveWhatsAppWebhook(req, io) {
         if (wasWelcomed) {
           ticket = await handleAutoQuestionReply(ticket, message);
         }
-        if (ticket && io) emitInboxTicket(io, ticket);
+        if (ticket && io) io.emit('whatsapp:inbox', ticket);
       }
       const statuses = Array.isArray(value.statuses) ? value.statuses : [];
       for (const status of statuses) {
@@ -323,12 +304,12 @@ export async function receiveWhatsAppWebhook(req, io) {
         if (!wamid) continue;
         if (statusName === 'deleted' || statusName === 'revoked') {
           const tickets = await deleteStoredMessageById(wamid);
-          if (io) tickets.forEach((ticket) => emitInboxTicket(io, ticket));
+          if (io) tickets.forEach((ticket) => io.emit('whatsapp:inbox', ticket));
           continue;
         }
         if (statusName === 'failed' || statusName === 'sent' || statusName === 'delivered' || statusName === 'read' || statusName === 'played') {
           const tickets = await applyMessageStatus(wamid, statusName, Array.isArray(status?.errors) ? status.errors[0] : null);
-          if (io) tickets.forEach((ticket) => emitInboxTicket(io, ticket));
+          if (io) tickets.forEach((ticket) => io.emit('whatsapp:inbox', ticket));
         }
       }
     }
@@ -370,35 +351,14 @@ function sniffWhatsAppFileMime(full) {
   return mimeFromExtension(full);
 }
 
-async function whatsappThumbPath(full, mime) {
-  if (!String(mime || '').startsWith('image/')) return '';
-  const thumb = `${full}.thumb.jpg`;
-  try {
-    const srcStat = fs.statSync(full);
-    try {
-      const thumbStat = fs.statSync(thumb);
-      if (thumbStat.mtimeMs >= srcStat.mtimeMs) return thumb;
-    } catch {
-      /* Vorschau fehlt noch */
-    }
-    const sharp = (await import('sharp')).default;
-    await sharp(full).rotate().resize({ width: 320, height: 320, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 62 }).toFile(thumb);
-    return thumb;
-  } catch {
-    return '';
-  }
-}
-
-export async function serveWhatsAppFile(req, res) {
+export function serveWhatsAppFile(req, res) {
   const full = resolveWhatsAppFile(req.params.name);
   if (!full) return res.sendStatus(404);
   const mime = sniffWhatsAppFileMime(full);
-  const thumb = req.query?.thumb === '1' ? await whatsappThumbPath(full, mime) : '';
-  const file = thumb || full;
-  return res.sendFile(file, {
+  return res.sendFile(full, {
     acceptRanges: true,
     headers: {
-      'Content-Type': thumb ? 'image/jpeg' : mime,
+      'Content-Type': mime,
       'Accept-Ranges': 'bytes',
       'Cache-Control': 'private, max-age=86400',
       'Cross-Origin-Resource-Policy': 'cross-origin'
@@ -432,7 +392,7 @@ export async function createManualTicketHandler(req, res) {
     if (!ticket?.id) {
       return res.status(500).json({ success: false, message: 'Ticket konnte nicht erstellt werden.' });
     }
-    emitInboxTicket(req.app.get('io'), ticket);
+    req.app.get('io')?.emit('whatsapp:inbox', ticket);
     return res.json({ success: true, ticket });
   } catch (err) {
     console.warn('[whatsapp] create-ticket', err?.message || err);
@@ -446,22 +406,10 @@ export async function listWhatsAppTickets(req, res) {
     return res.json({ success: true, configured: false, tickets: [] });
   }
   const user = await loadTicketingUser(req);
-  const visible = filterInboxTickets(loadWhatsAppTickets(), user, loadInboxGroups().groups);
-  const meta = loadInboxSyncMeta();
-  const since = Math.max(0, parseInt(req.query?.since, 10) || 0);
-  const full = !since || since > meta.revision;
-  const tickets = (full ? visible : visible.filter((ticket) => (Number(ticket.inboxRevision) || 0) > since))
-    .map(toInboxListTicket);
   return res.json({
     success: true,
     configured: true,
-    full,
-    revision: meta.revision,
-    ids: visible.map((ticket) => ticket.id),
-    removedIds: full
-      ? []
-      : meta.deleted.filter((item) => (Number(item?.inboxRevision) || 0) > since).map((item) => item.id),
-    tickets
+    tickets: filterInboxTickets(loadWhatsAppTickets(), user, loadInboxGroups().groups).map(toInboxListTicket)
   });
 }
 
@@ -472,39 +420,7 @@ export async function getWhatsAppTicketHandler(req, res) {
   }
   const ticket = findWhatsAppTicket(req.params.id);
   if (!(await requireInboxTicketAccess(req, res, ticket))) return;
-  const all = Array.isArray(ticket.messages) ? ticket.messages : [];
-  const limit = Math.min(80, Math.max(10, parseInt(req.query?.limit, 10) || 40));
-  const tail = req.query?.messages === 'full' ? all : all.slice(-limit);
-  return res.json({
-    success: true,
-    ticket: {
-      ...ticket,
-      messages: tail,
-      messagesLite: false,
-      messagesPartial: tail.length < all.length,
-      messageCount: all.length
-    }
-  });
-}
-
-export async function getWhatsAppTicketMessagesHandler(req, res) {
-  if (!(await requireTicketingAccess(req, res))) return;
-  if (!whatsappConfigured()) {
-    return res.status(503).json({ success: false, message: 'WhatsApp ist nicht eingerichtet.' });
-  }
-  const ticket = findWhatsAppTicket(req.params.id);
-  if (!(await requireInboxTicketAccess(req, res, ticket))) return;
-  const all = Array.isArray(ticket.messages) ? ticket.messages : [];
-  const limit = Math.min(80, Math.max(10, parseInt(req.query?.limit, 10) || 40));
-  const before = String(req.query?.before || '').trim();
-  const end = before ? all.findIndex((message) => String(message?.id || '') === before) : all.length;
-  const stop = end < 0 ? all.length : end;
-  const start = Math.max(0, stop - limit);
-  return res.json({
-    success: true,
-    messages: all.slice(start, stop),
-    hasOlder: start > 0
-  });
+  return res.json({ success: true, ticket });
 }
 
 export async function sendWhatsAppTicketMessage(req, res) {
@@ -527,25 +443,14 @@ export async function sendWhatsAppTicketMessage(req, res) {
     if (!sent.length) {
       return res.status(400).json({ success: false, message: 'Nichts zu senden.' });
     }
-    let next = {
-      ...ticket,
-      messages: [...(Array.isArray(ticket.messages) ? ticket.messages : []), ...sent]
-    };
-    try {
-      for (const part of sent) {
-        const message = { ...part, authorName };
-        const state = await appendOutgoingMessage(ticket.id, message, { mitarbeiterName: authorName });
-        next = findTicketInState(state, ticket.id) || next;
-      }
-    } catch (saveErr) {
-      console.warn('[whatsapp] send-save', saveErr?.message || saveErr);
+    let next = ticket;
+    for (const part of sent) {
+      const message = { ...part, authorName };
+      const state = await appendOutgoingMessage(ticket.id, message, { mitarbeiterName: authorName });
+      next = findTicketInState(state, ticket.id) || next;
     }
-    try {
-      emitInboxTicket(req.app.get('io'), next);
-    } catch (emitErr) {
-      console.warn('[whatsapp] send-emit', emitErr?.message || emitErr);
-    }
-    return res.json({ success: true, ticket: ticketSendPayload(next) });
+    req.app.get('io')?.emit('whatsapp:inbox', next);
+    return res.json({ success: true, ticket: next });
   } catch (err) {
     console.warn('[whatsapp] send', err?.detail || err?.message || err);
     return res.status(err?.status === 400 ? 400 : 502).json({
@@ -577,22 +482,10 @@ export async function sendWhatsAppTicketMedia(req, res) {
       text
     });
     const message = { ...part, authorName };
-    let next = {
-      ...ticket,
-      messages: [...(Array.isArray(ticket.messages) ? ticket.messages : []), message]
-    };
-    try {
-      const state = await appendOutgoingMessage(ticket.id, message, { mitarbeiterName: authorName });
-      next = findTicketInState(state, ticket.id) || findWhatsAppTicket(ticket.id) || next;
-    } catch (saveErr) {
-      console.warn('[whatsapp] send-save', saveErr?.message || saveErr);
-    }
-    try {
-      emitInboxTicket(req.app.get('io'), next);
-    } catch (emitErr) {
-      console.warn('[whatsapp] send-emit', emitErr?.message || emitErr);
-    }
-    return res.json({ success: true, ticket: ticketSendPayload(next) });
+    const state = await appendOutgoingMessage(ticket.id, message, { mitarbeiterName: authorName });
+    const next = findTicketInState(state, ticket.id) || findWhatsAppTicket(ticket.id);
+    req.app.get('io')?.emit('whatsapp:inbox', next);
+    return res.json({ success: true, ticket: next });
   } catch (err) {
     return res.status(err?.status === 400 ? 400 : 502).json({
       success: false,
@@ -616,7 +509,7 @@ export async function deleteWhatsAppMessageHandler(req, res) {
   }
   const state = await deleteStoredMessage(ticket.id, messageId);
   const next = findTicketInState(state, ticket.id) || { ...ticket, messages: (ticket.messages || []).filter((m) => m.id !== messageId) };
-  emitInboxTicket(req.app.get('io'), next);
+  req.app.get('io')?.emit('whatsapp:inbox', next);
   return res.json({ success: true, ticket: next });
 }
 
@@ -636,7 +529,7 @@ export async function uploadTicketDocumentHandler(req, res) {
   });
   const next = findTicketInState(state, ticket.id) || findWhatsAppTicket(ticket.id);
   if (!next) return res.status(404).json({ success: false, message: 'Chat nicht gefunden.' });
-  emitInboxTicket(req.app.get('io'), next);
+  req.app.get('io')?.emit('whatsapp:inbox', next);
   return res.json({ success: true, ticket: next });
 }
 
@@ -652,7 +545,7 @@ export async function deleteTicketDocumentHandler(req, res) {
   const state = await removeTicketDokument(ticket.id, { src, id });
   const next = findTicketInState(state, ticket.id) || findWhatsAppTicket(ticket.id);
   if (!next) return res.status(404).json({ success: false, message: 'Chat nicht gefunden.' });
-  emitInboxTicket(req.app.get('io'), next);
+  req.app.get('io')?.emit('whatsapp:inbox', next);
   return res.json({ success: true, ticket: next });
 }
 
@@ -669,7 +562,7 @@ export async function patchWhatsAppTicketHandler(req, res) {
   if (body.ticketStatus != null) {
     ticket = await sendStatusAutoMessage(ticket, prevStatus) || ticket;
   }
-  emitInboxTicket(req.app.get('io'), ticket);
+  req.app.get('io')?.emit('whatsapp:inbox', ticket);
   return res.json({ success: true, ticket });
 }
 

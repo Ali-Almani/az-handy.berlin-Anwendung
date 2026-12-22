@@ -7,7 +7,6 @@ import { Server } from 'socket.io';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
-import compression from 'compression';
 import { errorHandler } from './middleware/errorHandler.js';
 import { initDatabase } from './models/index.js';
 
@@ -40,7 +39,6 @@ const io = new Server(server, {
 app.set('io', io);
 
 app.use(helmet());
-app.use(compression());
 // Wie Socket.io: In Production Standard-Origin spiegeln, sonst scheitern Requests bei www↔ohne www
 // oder falscher CLIENT_URL. Mit CORS_STRICT=true nur noch CLIENT_URL-Einträge.
 const httpCorsOrigin =
@@ -120,8 +118,8 @@ const startServer = async () => {
   const { setupSocketClusterAdapter } = await import('./utils/socketCluster.js');
   const socketInfo = await setupSocketClusterAdapter(io);
   app.set('socketClusterInfo', socketInfo);
-  const { setWhatsAppInboxEmitter, resumeDelayedAutoQuestions, toInboxListTicket } = await import('./utils/whatsappInbox.js');
-  setWhatsAppInboxEmitter((ticket) => io.emit('whatsapp:inbox', toInboxListTicket(ticket)));
+  const { setWhatsAppInboxEmitter, resumeDelayedAutoQuestions } = await import('./utils/whatsappInbox.js');
+  setWhatsAppInboxEmitter((ticket) => io.emit('whatsapp:inbox', ticket));
   resumeDelayedAutoQuestions().catch((err) => {
     console.warn('[whatsapp] resume delayed questions', err?.message || err);
   });
